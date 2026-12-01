@@ -262,7 +262,7 @@ function mmViewExport(){
       <div class="field" style="margin-bottom:8px"><label for="mmTitle">Título</label><input class="in" id="mmTitle" style="width:100%" maxlength="70" value="${esc(M.title)}"></div>
       <div class="field" style="margin-bottom:8px"><label for="mmNotes">Observaciones (opcional)</label><textarea class="in" id="mmNotes" rows="3" style="width:100%;resize:vertical" maxlength="800">${esc(M.notes)}</textarea></div>
       <button class="btn primary" type="button" id="mmPdfBtn">Descargar PDF</button></div>
-    <div class="exp"><h3>SITREP</h3><p>Un Excel con el formato del SITREP: personas por sector (CCCM, Shelter and settlements, WASH, Health y Protection) y estado (La Guaira, Carabobo, Distrito Capital, Miranda y Yaracuy), cuadro inferior de kits entregados con filtros dinámicos por tipo de kit (NFI/WASH) y rango de fechas, pestaña consolidada «Kits» y hoja de criterios.</p><button class="btn primary" type="button" id="mmSitrep">Descargar SITREP</button></div>
+    <div class="exp"><h3>SITREP</h3><p>Descarga el Excel del SITREP en su versión clásica por sector y estado, o en la <b>versión K</b> (Beneficiarios únicos, Servicios brindados, Tabla de Sexo simplificada por Hombre y Mujer con imputación automática, cantidades entregadas de NFI, WASH y kits de dignidad de Protección, cuadro inferior de kits NFI/WASH, filtro superior de fechas y pestañas de cálculo ocultas).</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" id="mmSitrep">Descargar SITREP</button><button class="btn primary" type="button" id="mmSitrepK">Descargar SITREP versión K</button></div></div>
     <div class="exp"><h3>Tablero interactivo</h3><p>Un tablero con filtros de periodo, estado, municipio, parroquia y socio: resultados por formulario, desagregación por edad y sexo, población clave, histórico, ubicaciones y socios. Se puede exportar en PDF con los filtros aplicados.</p><button class="btn primary" type="button" data-opendash>Abrir tablero</button></div>
   </div>
   <div class="actions"><button class="btn" type="button" id="back">Volver</button><button class="btn" type="button" id="restart">Procesar otros archivos</button></div>`;
@@ -295,7 +295,7 @@ function mmBind(){
   if(S.step===4){
     const run=fn=>async()=>{ busy(true); await nextFrame(); try{ await fn(); }catch(e){ console.error(e); toast('Error al exportar: '+(e.message||e)); } busy(false); };
     document.querySelectorAll('[data-mmclean]').forEach(b=>b.onclick=run(()=>mmExportClean(+b.dataset.mmclean)));
-    on('#mmPbi','click',run(mmExportPbi)); on('#mmPdfBtn','click',run(mmPdf)); on('#mmSitrep','click',run(sitrepExport));
+    on('#mmPbi','click',run(mmExportPbi)); on('#mmPdfBtn','click',run(mmPdf)); on('#mmSitrep','click',run(sitrepExport)); on('#mmSitrepK','click',run(sitrepKExport));
     on('#mmTitle','input',e=>{ M.title=e.target.value; }); on('#mmNotes','input',e=>{ M.notes=e.target.value; });
     on('#back','click',()=>{ S.step=3; render(); }); on('#restart','click',restart);
   }

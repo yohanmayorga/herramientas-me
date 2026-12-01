@@ -299,3 +299,586 @@ async function sitrepExport(){
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Concepto','Criterio'],...criterios]),'Criterios');
   await saveFile(fname,xlsxBlob(wb));
 }
+
+/* ============ SITREP versión K ============ */
+const SIT_K_NAMES_M=new Set('marcos,darwin,carlos,jose,luis,juan,jesus,pedro,miguel,alexander,anderson,jefferson,emerson,yerson,brayan,bryan,kevin,anthony,yorman,wilmer,edwin,erwin,ender,douglas,franklin,richard,robert,ronald,hector,victor,oscar,daniel,gabriel,rafael,samuel,david,angel,manuel,antonio,francisco,javier,jorge,ramon,simon,eduardo,alejandro,andres,diego,sebastian,mateo,santiago,nicolas,cristian,christian,jonathan,jhon,jhonny,freddy,william,henry,omar,cesar,julio,raul,ruben,felipe,fernando,ricardo,gustavo,alberto,alfredo,arturo,enrique,ernesto,esteban,fabian,gerardo,guillermo,hernan,hugo,ignacio,ivan,jaime,joaquin,joel,leonardo,lorenzo,lucas,marcelo,mario,martin,mauricio,nelson,nestor,orlando,pablo,patricio,roberto,rodrigo,rogelio,sergio,tomas,ulises,vicente,walter,xavier,yohan,yonathan,joshua,luca,bautista,isaias,elias,matias,tobias,jeremias,zacarias,noah,alex,danny,dennis,edgar,efren,elvis,enmanuel,emmanuel,erick,eugenio,felix,francis,gregorio,israel,jairo,jorman,junior,kendry,kleiber,leandro,lenin,maikel,moises,neomar,oswaldo,reinaldo,rey,ronny,wilfredo,yeison,yender,yoel,yovanny,yovani,abraham,adrian,agustin,alvaro,armando,augusto,benjamin,bernardo,camilo,claudio,cristobal,damian,dario,deivis,domingo,eleazar,eloy,emilio,ezequiel,fermin,fidel,german,gilberto,gonzalo,heriberto,humberto,ismael,johan,johander,josue,julian,leonel,luciano,mariano,maximo,melvin,misael,norberto,octavio,ovidio,pascual,pastor,ramiro,randy,renato,rene,rodolfo,roman,romulo,salomon,salvador,saul,segundo,teodoro,valentin,vladimir,williams,wilson,wuilmer,yonaiker,yonder,yorvis'.split(','));
+const SIT_K_NAMES_F=new Set('maria,carmen,ana,rosa,genesis,yulimar,daniela,paola,valeria,andrea,carolina,alejandra,gabriela,patricia,claudia,sandra,monica,veronica,laura,lucia,sofia,camila,valentina,isabella,victoria,mariana,natalia,stephanie,estefania,yessica,jessica,yelitza,mileidy,mileidis,yuleidis,yuleidy,karelys,karelis,yusmery,yusmar,yennifer,jennifer,katherine,roxana,grecia,oriana,fabiola,adriana,beatriz,blanca,cecilia,clara,cristina,diana,elena,elizabeth,elsa,erika,esther,evelyn,flor,gloria,graciela,ines,ingrid,irene,isabel,johanna,juana,julia,karla,liliana,lorena,luisa,luz,magdalena,marcela,margarita,marisol,marlene,marta,martha,mayra,mercedes,milagros,miriam,nadia,nancy,nelly,norma,olga,raquel,rebeca,rita,rocio,rosario,consuelo,amparo,ruth,judith,edith,sara,silvia,sonia,susana,teresa,vanessa,virginia,viviana,wendy,xiomara,yolanda,zuleima,yulexy,yulexis,yuraima,yurbis,zoraida,nohelia,noelia,keyla,keila,kemberly,kimberly,stefany,yamileth,yarelys,yarisbel,yaritza,yasmil,yenny,jenny,yohana,yoana,yoleida,yorlenis,yudith,yuliana,yulianny,yusneidy,abigail,adela,agustina,aida,alba,alicia,alma,altagracia,amalia,amanda,amelia,anabel,anais,andreina,angela,angelica,antonia,aracelis,ariana,arianna,astrid,aura,aurora,barbara,belen,belkis,bertha,betzaida,brenda,caridad,carina,carla,catalina,celeste,celia,chiquinquira,cindy,coromoto,dalia,damaris,dayana,debora,deisy,delia,delvalle,denise,desiree,deyanira,digna,dolores,dora,doris,dulce,elba,eliana,elisa,elvira,emilia,emma,esmeralda,esperanza,estela,estrella,eugenia,eunice,eva,fanny,fatima,felicia,fernanda,flora,francisca,geraldine,gisela,gladys,glenda,gregoria,guadalupe,haydee,helena,hilda,iliana,indira,irma,ivonne,jacqueline,jaqueline,jazmin,jimena,josefa,josefina,julieta,karina,katty,kelly,kenia,leonor,leticia,lidia,ligia,lilia,lina,linda,lissette,liz,lourdes,lucila,magaly,maite,manuela,marbella,marianela,maribel,maricela,mariela,marina,maritza,marjorie,matilde,mayerling,melanie,melissa,migdalia,mildred,mireya,morela,myriam,natacha,nayibe,neida,nereida,neyda,nidia,nieves,noemi,nora,noris,nuria,odalis,ofelia,omaira,otilia,pamela,pastora,paula,paulina,perla,petra,pilar,priscila,rafaela,ramona,reina,renata,reyna,romina,rosalba,rosalia,rosana,rosaura,rosibel,rubi,salome,samanta,samantha,sarai,scarlet,selena,sheila,shirley,silvana,socorro,sol,soledad,soraya,stefania,sulay,tamara,tania,tatiana,valery,vanesa,vilma,violeta,waleska,ximena,yadira,yajaira,yamila,yaneth,yanira,yaquelin,yarelis,yasmin,yazmin,yesenia,yessenia,yolimar,yomaira,yoselin,yoselyn,yris,ysabel,yuleima,yulitza,yusleidy,zaida,zaira,zulay,zulema,zulma'.split(','));
+
+function sitHashStr(s){
+  const str=String(s||'');
+  let h=0;
+  for(let i=0;i<str.length;i++) h=((h*31)+str.charCodeAt(i))|0;
+  return Math.abs(h);
+}
+
+function sitResolveSex(p,fallbackName,fallbackKey,cache,stats){
+  if(p&&typeof p==='object'&&cache.has(p)) return cache.get(p);
+  const ns=normSexo(p&&typeof p==='object'?p.sexo:null);
+  if(ns==='Hombre'||ns==='Mujer'){
+    if(p&&typeof p==='object') cache.set(p,ns);
+    return ns;
+  }
+  if(stats) stats.imputed++;
+  let res=null;
+  if(p&&typeof p==='object'&&typeof isPreg==='function'&&isPreg(p)) res='Mujer';
+  if(!res){
+    const nm=String((p&&typeof p==='object'&&p.name)||fallbackName||'').trim();
+    const seed=sitHashStr(p&&typeof p==='object'?`${p.fam??''}|${p.n??''}|${nm}`:`${fallbackKey||''}|${nm}`);
+    if(typeof mmInferSex==='function'){
+      res=mmInferSex({name:nm,perfil:(p&&typeof p==='object'&&p.perfil)||null},seed).sexo;
+    } else {
+      const toks=nm.split(/\s+/).filter(Boolean);
+      for(const tok of toks.slice(0,2)){
+        const fn=fold(tok);
+        if(!fn||fn.length<2) continue;
+        if(SIT_K_NAMES_M.has(fn)){ res='Hombre'; break; }
+        if(SIT_K_NAMES_F.has(fn)){ res='Mujer'; break; }
+      }
+      if(!res){
+        const fn=fold(toks[0]||'');
+        if(fn.length>=3){
+          if(/(o|os|win|son|er|iel|on)$/.test(fn)) res='Hombre';
+          else if(/(a|th|lyn|lin|ys|is)$/.test(fn)) res='Mujer';
+        }
+      }
+      if(!res) res=seed%2===0?'Mujer':'Hombre';
+    }
+  }
+  res=res==='Hombre'?'Hombre':'Mujer';
+  if(p&&typeof p==='object') cache.set(p,res);
+  return res;
+}
+
+function sitKitCatK(formType,o,ki,k){
+  if(formType==='wash') return 'WASH';
+  if(sitIsWashKit(k.name)) return 'WASH';
+  if(o&&Array.isArray(o.cat)&&o.cat[ki]==='WASH') return 'WASH';
+  return 'NFI';
+}
+
+function sitrepKData(){
+  const M=S.mm, F=M.filters, inP=d=>!!d&&(!F.from||d>=F.from)&&(!F.to||d<=F.to), its=mmIncluded(), by=t=>its.find(it=>it.type===t);
+  const sexCache=new Map(), stats={imputed:0};
+  const aloj=new Set(SIT_ALOJ_NAMES.map(fold));
+  const allDates=[], regRows=[], aggMap=new Map(), kitFamMap=new Map(), allKitRows=[], kitMap=new Map();
+
+  const addAgg=(servicio,fecha,h,m)=>{
+    if(!fecha||(h===0&&m===0)) return;
+    const k=`${servicio}|${fecha}`;
+    let cur=aggMap.get(k);
+    if(!cur){ cur={servicio,famCode:'',fecha,h,m,dedup:false}; aggMap.set(k,cur); }
+    else { cur.h+=h; cur.m+=m; }
+    allDates.push(fecha);
+  };
+  const addFamDedup=(servicio,famCode,fecha,h,m)=>{
+    if(!fecha||(h===0&&m===0)) return;
+    const k=`${servicio}|${famCode}|${fecha}`;
+    if(!kitFamMap.has(k)) kitFamMap.set(k,{servicio,famCode,fecha,h,m,dedup:true});
+    allDates.push(fecha);
+  };
+
+  let benefUnicos=0;
+  const cnt={
+    aloj:{h:0,m:0},
+    nfi:{hSet:new Set(),mSet:new Set(),qty:0},
+    salud:{h:0,m:0},
+    wash:{hSet:new Set(),mSet:new Set(),qty:0},
+    prot:{h:0,m:0,qty:0}
+  };
+
+  // 1. Registro de Familias -> Beneficiarios únicos + Alojamiento temporal
+  const reg=by('registro');
+  if(reg){
+    const o=reg.obj;
+    o.fams.forEach(f=>{
+      if(o.famByNum.get(f.num)!==f||!f.created) return;
+      const ps=o.byFam.get(f.num)||[];
+      let h=0, m=0;
+      ps.forEach(p=>{
+        const sx=sitResolveSex(p,p.name,`reg|${f.num}|${p.n}`,sexCache,stats);
+        if(sx==='Hombre') h++; else m++;
+      });
+      const isAlojTemp=aloj.has(fold(f.alojamiento));
+      regRows.push({code:f.code||'',fecha:f.created,estado:f.estado||'',alojamiento:f.alojamiento||'',esAlojTemp:isAlojTemp?'Sí':'No',h,m,tot:h+m});
+      allDates.push(f.created);
+      if(isAlojTemp&&(h+m)>0) addAgg('Alojamiento temporal',f.created,h,m);
+      if(inP(f.created)){
+        benefUnicos+=h+m;
+        if(isAlojTemp){ cnt.aloj.h+=h; cnt.aloj.m+=m; }
+      }
+    });
+  }
+  regRows.sort((a,b)=>a.fecha.localeCompare(b.fecha)||a.code.localeCompare(b.code));
+
+  // 2. Kits NFI y WASH -> Artículos esenciales y Agua, Saneamiento e Higiene (con reclasificación NFI -> WASH)
+  ['nfi','wash'].forEach(t=>{
+    const it=by(t); if(!it) return; const o=it.obj;
+    (o.kits||[]).forEach((k,ki)=>{
+      if(!k||!k.name||SIT_NO_KIT_RE.test(k.label||k.name)) return;
+      const tipo=sitKitCatK(t,o,ki,k), key=`${tipo}|${fold(k.name)}`;
+      if(!kitMap.has(key)) kitMap.set(key,{kit:k.name,tipo,qtyPeriod:0,qtyAll:0});
+    });
+    o.rows.forEach(a=>{
+      const cats=new Set(), allCats=new Set(), inPer=inP(a.fecha);
+      a.items.forEach(x=>{
+        const k=o.kits[x.ki];
+        if(!k||!x.q||SIT_NO_KIT_RE.test(k.label||k.name)) return;
+        const c=sitKitCatK(t,o,x.ki,k), key=`${c}|${fold(k.name)}`;
+        let entry=kitMap.get(key);
+        if(!entry){ entry={kit:k.name,tipo:c,qtyPeriod:0,qtyAll:0}; kitMap.set(key,entry); }
+        entry.qtyAll+=x.q;
+        allCats.add(c);
+        allKitRows.push({caso:a.caso||'',code:a.code||'',fecha:a.fecha||null,tipo:c,kit:entry.kit,q:x.q});
+        if(a.fecha) allDates.push(a.fecha);
+        if(inPer){
+          entry.qtyPeriod+=x.q;
+          if(c==='NFI') cnt.nfi.qty+=x.q; else cnt.wash.qty+=x.q;
+          cats.add(c);
+        }
+      });
+      if(a.fecha&&a.ps&&a.ps.length&&allCats.size){
+        let h=0, m=0;
+        a.ps.forEach(p=>{
+          const sx=sitResolveSex(p,p.name,`kit|${a.caso}|${p.n}`,sexCache,stats);
+          if(sx==='Hombre') h++; else m++;
+        });
+        const famKey=a.num!=null?`F-${String(a.num).padStart(6,'0')}`:(a.caso||(a.fam&&a.fam.code)||a.code||'');
+        allCats.forEach(c=>{
+          addFamDedup(c==='NFI'?'Artículos esenciales':'Agua, Saneamiento e Higiene',famKey,a.fecha,h,m);
+        });
+        if(inPer){
+          cats.forEach(c=>{
+            const tgt=c==='NFI'?cnt.nfi:cnt.wash;
+            a.ps.forEach(p=>{
+              const sx=sitResolveSex(p,p.name,`kit|${a.caso}|${p.n}`,sexCache,stats);
+              if(sx==='Hombre') tgt.hSet.add(p); else tgt.mSet.add(p);
+            });
+          });
+        }
+      }
+    });
+  });
+
+  // 3. Salud y Salud mental -> Salud
+  ['salud','mental'].forEach(t=>{
+    const it=by(t); if(!it) return;
+    it.obj.rows.forEach((a,idx)=>{
+      if(!a.fecha) return;
+      const sx=sitResolveSex(a.p,a.benef,`${t}|${a.pkey||a.code||idx}`,sexCache,stats);
+      const h=sx==='Hombre'?1:0, m=sx==='Mujer'?1:0;
+      addAgg('Salud',a.fecha,h,m);
+      if(inP(a.fecha)){ cnt.salud.h+=h; cnt.salud.m+=m; }
+    });
+  });
+
+  // 4. Protección (con kits de dignidad) y Atención psicosocial (sin cruce duplicado) -> Protección
+  {
+    const it=by('proteccion');
+    if(it){
+      it.obj.rows.forEach((a,idx)=>{
+        const inPer=inP(a.fecha);
+        if(a.fecha){
+          const sx=sitResolveSex(a.p,a.benef,`prot|${a.pkey||a.code||idx}`,sexCache,stats);
+          const h=sx==='Hombre'?1:0, m=sx==='Mujer'?1:0;
+          addAgg('Protección',a.fecha,h,m);
+          if(inPer){ cnt.prot.h+=h; cnt.prot.m+=m; }
+        }
+        [['Echo kit dignidad',a.kitEcho],['US kit dignidad',a.kitUs],['DHR Kit dignidad',a.kitDhr]].forEach(([kName,q])=>{
+          if(!q||q<=0) return;
+          allKitRows.push({caso:a.caso||'',code:a.code||'',fecha:a.fecha||null,tipo:'Protección',kit:kName,q});
+          if(a.fecha) allDates.push(a.fecha);
+          if(inPer) cnt.prot.qty+=q;
+        });
+      });
+    }
+  }
+  {
+    const it=by('psicosocial');
+    if(it){
+      it.obj.rows.forEach((a,idx)=>{
+        if(!a.fecha||a.cross) return;
+        const sx=sitResolveSex(a.p,a.benef,`psi|${a.pkey||a.code||idx}`,sexCache,stats);
+        const h=sx==='Hombre'?1:0, m=sx==='Mujer'?1:0;
+        addAgg('Protección',a.fecha,h,m);
+        if(inP(a.fecha)){ cnt.prot.h+=h; cnt.prot.m+=m; }
+      });
+    }
+  }
+
+  allKitRows.sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||'')||a.tipo.localeCompare(b.tipo)||a.code.localeCompare(b.code)||a.kit.localeCompare(b.kit));
+  const kitCatalog=[...kitMap.values()].sort((a,b)=>a.tipo.localeCompare(b.tipo)||b.qtyPeriod-a.qtyPeriod||b.qtyAll-a.qtyAll||a.kit.localeCompare(b.kit));
+  const kitTotalPeriod=kitCatalog.reduce((s,x)=>s+x.qtyPeriod,0);
+
+  const aggDet=[...aggMap.values()].sort((a,b)=>a.servicio.localeCompare(b.servicio)||a.fecha.localeCompare(b.fecha));
+  const famDet=[...kitFamMap.values()].sort((a,b)=>a.servicio.localeCompare(b.servicio)||a.famCode.localeCompare(b.famCode)||a.fecha.localeCompare(b.fecha));
+  const attRows=[...aggDet,...famDet];
+
+  allDates.sort();
+  const sitFrom=F.from||allDates[0]||'', sitTo=F.to||allDates[allDates.length-1]||'';
+
+  const services=[
+    {name:'Alojamiento temporal',h:cnt.aloj.h,m:cnt.aloj.m,qtyCat:null,qty:null},
+    {name:'Artículos esenciales',h:cnt.nfi.hSet.size,m:cnt.nfi.mSet.size,qtyCat:'NFI',qty:cnt.nfi.qty},
+    {name:'Salud',h:cnt.salud.h,m:cnt.salud.m,qtyCat:null,qty:null},
+    {name:'Agua, Saneamiento e Higiene',h:cnt.wash.hSet.size,m:cnt.wash.mSet.size,qtyCat:'WASH',qty:cnt.wash.qty},
+    {name:'Protección',h:cnt.prot.h,m:cnt.prot.m,qtyCat:'Protección',qty:cnt.prot.qty}
+  ];
+  const servBrindados=services.reduce((s,r)=>s+r.h+r.m,0);
+
+  return {F,sitFrom,sitTo,benefUnicos,servBrindados,services,regRows,attRows,allKitRows,kitCatalog,kitTotalPeriod,imputedSex:stats.imputed};
+}
+
+async function sitrepKExport(){
+  mmApplyPeriod();
+  const X=sitrepKData(), F=X.F;
+  const fname=`SITREP_version_K${F.from&&F.to?`_${F.from}_a_${F.to}`:''}.xlsx`;
+  const criterios=[
+    ['Filtro superior de fechas','Las celdas B1 (Fecha desde) y D1 (Fecha hasta) filtran dinámicamente todos los indicadores superiores, la Tabla de Sexo simplificada, las cantidades entregadas y (por defecto) el cuadro inferior de kits. Si se dejan vacías, se muestra todo el acumulado.'],
+    ['Beneficiarios únicos','Conteo de personas (pestaña beneficiaries_vzl vinculada a familias únicas en vzl_cases) del Registro de Familias según la fecha de registro, leído desde la pestaña oculta «Registro».'],
+    ['Servicios brindados','Suma de la columna Total de la Tabla de Sexo simplificada (personas alcanzadas en cada servicio).'],
+    ['Asignación de sexo (Hombre / Mujer)',`Toda persona sin sexo registrado o con un valor distinto de Hombre o Mujer se asigna de forma determinística a Hombre o Mujer (por condición de embarazo/lactancia, por nombre de pila, por terminación del nombre o por semilla fija por persona), garantizando que Hombre + Mujer cuadre al 100 % con el Total. Registros con sexo imputado en esta corrida: ${X.imputedSex}.`],
+    ['Alojamiento temporal','Personas del Registro de Familias cuyas familias marcaron como alojamiento: Polideportivo José María Vargas, Estadio César Nieves, Estadio Playa Grande, Campo de golf o Mare Abajo, según la fecha de registro.'],
+    ['Artículos esenciales','Personas distintas (integrantes de la familia según el Registro, sin repetir familia en el periodo seleccionado) beneficiadas por entregas de kits clasificados como NFI. «Cantidades entregadas»: suma de unidades de kits NFI.'],
+    ['Salud','Atenciones de los formularios de salud y salud mental (cada línea representa a una persona atendida en esa consulta/sesión), desglosadas por sexo.'],
+    ['Agua, Saneamiento e Higiene','Personas distintas (integrantes de la familia según el Registro, sin repetir familia en el periodo seleccionado) beneficiadas por entregas de kits WASH, incluyendo tanto el formulario WASH como los kits del formulario NFI que tributan a WASH (bidones, filtros de agua, kits de higiene, tobos o los clasificados manualmente como WASH). Se excluyen columnas de usos/litros de servicios. «Cantidades entregadas»: suma de unidades de kits WASH.'],
+    ['Protección','Atenciones del formulario de protección más las atenciones psicosociales no duplicadas con protección, desglosadas por sexo. «Cantidades entregadas»: suma de kits de dignidad registrados en el Excel de protección (Echo kit dignidad, US kit dignidad y DHR Kit dignidad).'],
+    ['Cuadro inferior de kits (NFI y WASH)','Lista el catálogo de kits NFI y WASH entregados con filtro dinámico por Tipo de kit (Todos, NFI o WASH) y rango de fechas vinculado por defecto a B1 y D1.'],
+    ['Pestañas ocultas de respaldo','Las pestañas «Registro», «Atenciones», «Kits» y «Criterios» quedan ocultas para mantener limpia la presentación; haz clic derecho sobre la pestaña «SITREP» → «Mostrar…» en Excel para auditar todas las bases y fórmulas.']
+  ];
+
+  if(window.ExcelJS){
+    const wb=new ExcelJS.Workbook();
+    const ws=wb.addWorksheet('SITREP',{views:[{showGridLines:false}]});
+    const darkTeal='FF156082', bandBlue='FFC0E6F5', white='FFFFFFFF', yellow='FFFFFF00', filterBg='FFFFF9DB';
+    const thinBlack={style:'thin',color:{argb:'FF000000'}}, thinCyan={style:'thin',color:{argb:'FF44B3E1'}};
+    const boxBlack={top:thinBlack,left:thinBlack,bottom:thinBlack,right:thinBlack};
+    const NF='#,##0';
+
+    ws.columns=[{width:38},{width:15},{width:15},{width:15},{width:23}];
+
+    const lastR=Math.max(2,X.regRows.length+1);
+    const lastA=Math.max(2,X.attRows.length+1);
+    const lastK=Math.max(2,X.allKitRows.length+1);
+
+    // Fila 1: Filtro de rango de fechas arriba de todo
+    const rFlt=ws.getRow(1);
+    rFlt.height=20;
+    const fLbl1=rFlt.getCell(1); fLbl1.value='Fecha desde'; fLbl1.font={bold:true,color:{argb:white}}; fLbl1.fill={type:'pattern',pattern:'solid',fgColor:{argb:darkTeal}}; fLbl1.border=boxBlack; fLbl1.alignment={vertical:'middle'};
+    const fFrom=rFlt.getCell(2); fFrom.value=sitExcelDate(X.sitFrom); fFrom.numFmt='dd/mm/yyyy'; fFrom.font={bold:true}; fFrom.fill={type:'pattern',pattern:'solid',fgColor:{argb:filterBg}}; fFrom.border=boxBlack; fFrom.alignment={horizontal:'center',vertical:'middle'};
+    const fLbl2=rFlt.getCell(3); fLbl2.value='Fecha hasta'; fLbl2.font={bold:true,color:{argb:white}}; fLbl2.fill={type:'pattern',pattern:'solid',fgColor:{argb:darkTeal}}; fLbl2.border=boxBlack; fLbl2.alignment={vertical:'middle'};
+    const fTo=rFlt.getCell(4); fTo.value=sitExcelDate(X.sitTo); fTo.numFmt='dd/mm/yyyy'; fTo.font={bold:true}; fTo.fill={type:'pattern',pattern:'solid',fgColor:{argb:filterBg}}; fTo.border=boxBlack; fTo.alignment={horizontal:'center',vertical:'middle'};
+    const fHint=rFlt.getCell(5); fHint.value='Vacío = todo el acumulado'; fHint.font={italic:true,size:9.5,color:{argb:'FF666666'}}; fHint.alignment={vertical:'middle'};
+
+    ws.getRow(2).height=10;
+
+    // Filas 3 y 4: Beneficiarios únicos y Servicios brindados (idéntico a la imagen)
+    const kpiRows=[
+      ['Beneficiarios únicos', X.regRows.length
+        ? {formula:`SUMIFS(Registro!$G$2:$G$${lastR},Registro!$B$2:$B$${lastR},">="&IF($B$1="",0,$B$1),Registro!$B$2:$B$${lastR},"<="&IF($D$1="",999999,$D$1))`,result:X.benefUnicos}
+        : X.benefUnicos],
+      ['Servicios brindados', {formula:'SUM(D10:D14)',result:X.servBrindados}]
+    ];
+    kpiRows.forEach(([lbl,val],idx)=>{
+      const r=ws.getRow(3+idx);
+      r.height=20;
+      const cA=r.getCell(1), cB=r.getCell(2);
+      cA.value=lbl;
+      cA.font={size:11,color:{argb:white}};
+      cA.fill={type:'pattern',pattern:'solid',fgColor:{argb:darkTeal}};
+      cA.alignment={vertical:'middle'};
+      cA.border={top:idx===0?thinBlack:undefined,bottom:idx===1?thinBlack:undefined,left:thinBlack,right:thinBlack};
+      cB.value=val;
+      cB.numFmt=NF;
+      cB.font={bold:true,size:11,color:{argb:'FF000000'}};
+      cB.fill={type:'pattern',pattern:'solid',fgColor:{argb:white}};
+      cB.alignment={horizontal:'right',vertical:'middle'};
+      cB.border=boxBlack;
+    });
+
+    ws.getRow(5).height=12;
+
+    // Fila 6: Banner amarillo TABLA DE SEXO SIMPLIFICADA
+    const rBanner=ws.getRow(6);
+    rBanner.height=20;
+    const cBan=rBanner.getCell(1);
+    cBan.value='TABLA DE SEXO SIMPLIFICADA';
+    cBan.font={bold:true,size:11,color:{argb:'FF000000'}};
+    cBan.fill={type:'pattern',pattern:'solid',fgColor:{argb:yellow}};
+    cBan.alignment={vertical:'middle'};
+
+    ws.getRow(7).height=10;
+
+    // Fila 8: Subtítulo Tabla de Sexo simplificada
+    const rSub=ws.getRow(8);
+    rSub.height=19;
+    rSub.getCell(1).value='Tabla de Sexo simplificada';
+    rSub.getCell(1).font={size:11,color:{argb:'FF000000'}};
+    rSub.getCell(1).alignment={vertical:'middle'};
+
+    // Fila 9: Encabezado de la tabla principal
+    const rHead=ws.getRow(9);
+    rHead.height=20;
+    ['Servicio','Hombre','Mujer','Total','Cantidades entregadas'].forEach((h,i)=>{
+      const c=rHead.getCell(i+1);
+      c.value=h;
+      c.font={bold:true,size:11,color:{argb:white}};
+      c.fill={type:'pattern',pattern:'solid',fgColor:{argb:darkTeal}};
+      c.alignment={horizontal:i===0?'left':'right',vertical:'middle'};
+      c.border={top:thinCyan,bottom:thinCyan,left:i===0?thinCyan:undefined,right:i===4?thinCyan:undefined};
+    });
+
+    // Filas 10 a 14: Servicios desglosados por Hombre, Mujer, Total y Cantidades entregadas
+    X.services.forEach((srv,i)=>{
+      const rIdx=10+i, r=ws.getRow(rIdx), bg=i%2===0?bandBlue:white;
+      r.height=20;
+      const cSrv=r.getCell(1), cH=r.getCell(2), cM=r.getCell(3), cT=r.getCell(4), cQ=r.getCell(5);
+      cSrv.value=srv.name;
+      cH.value=X.attRows.length
+        ? {formula:`SUMIFS(Atenciones!$H$2:$H$${lastA},Atenciones!$A$2:$A$${lastA},$A${rIdx})`,result:srv.h}
+        : srv.h;
+      cM.value=X.attRows.length
+        ? {formula:`SUMIFS(Atenciones!$I$2:$I$${lastA},Atenciones!$A$2:$A$${lastA},$A${rIdx})`,result:srv.m}
+        : srv.m;
+      cT.value={formula:`SUM(B${rIdx}:C${rIdx})`,result:srv.h+srv.m};
+      if(srv.qtyCat){
+        cQ.value=X.allKitRows.length
+          ? {formula:`SUMIFS(Kits!$F$2:$F$${lastK},Kits!$D$2:$D$${lastK},"${srv.qtyCat}",Kits!$C$2:$C$${lastK},">="&IF($B$1="",0,$B$1),Kits!$C$2:$C$${lastK},"<="&IF($D$1="",999999,$D$1))`,result:srv.qty}
+          : srv.qty;
+        cQ.numFmt=NF;
+      } else {
+        cQ.value=null;
+      }
+      [cH,cM,cT].forEach(c=>{ c.numFmt=NF; });
+      [cSrv,cH,cM,cT,cQ].forEach((c,ci)=>{
+        c.font={size:11,color:{argb:'FF000000'}};
+        c.fill={type:'pattern',pattern:'solid',fgColor:{argb:bg}};
+        c.alignment={horizontal:ci===0?'left':'right',vertical:'middle'};
+        c.border={
+          top:thinCyan,
+          bottom:thinCyan,
+          left:ci===0?thinCyan:undefined,
+          right:(ci===3||ci===4)?thinCyan:undefined
+        };
+      });
+    });
+
+    ws.getRow(15).height=12;
+    ws.getRow(16).height=10;
+
+    // Cuadro inferior: Kits entregados (NFI y WASH), igual que en el SITREP actual
+    const rKitTitle=ws.getRow(17);
+    rKitTitle.height=22;
+    rKitTitle.getCell(1).value='Kits entregados (NFI y WASH)';
+    rKitTitle.getCell(1).font={bold:true,size:12,color:{argb:darkTeal}};
+    rKitTitle.getCell(1).alignment={vertical:'middle'};
+
+    const sitSerial=ymdStr=>{
+      if(!ymdStr||!/^\d{4}-\d{2}-\d{2}$/.test(ymdStr)) return '';
+      const [y,m,d]=ymdStr.split('-').map(Number);
+      return (Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/86400000;
+    };
+    const fltRows=[
+      ['Tipo de kit','Todos',null,'Desplegable: Todos, NFI o WASH'],
+      ['Fecha desde',{formula:'IF(B1="","",B1)',result:sitSerial(X.sitFrom)},'dd/mm/yyyy','Vinculada a B1 (puedes escribir otra fecha)'],
+      ['Fecha hasta',{formula:'IF(D1="","",D1)',result:sitSerial(X.sitTo)},'dd/mm/yyyy','Vinculada a D1 (puedes escribir otra fecha)']
+    ];
+    fltRows.forEach(([lbl,val,fmtStr,help],idx)=>{
+      const r=ws.getRow(18+idx), cA=r.getCell(1), cB=r.getCell(2), cC=r.getCell(3);
+      r.height=19;
+      cA.value=lbl; cA.font={bold:true,color:{argb:white}}; cA.border=boxBlack; cA.fill={type:'pattern',pattern:'solid',fgColor:{argb:darkTeal}}; cA.alignment={vertical:'middle'};
+      cB.value=val; cB.font={bold:true}; cB.border=boxBlack; cB.fill={type:'pattern',pattern:'solid',fgColor:{argb:filterBg}};
+      cB.alignment={horizontal:'center',vertical:'middle'};
+      if(fmtStr) cB.numFmt=fmtStr;
+      cC.value=help; cC.font={italic:true,size:9.5,color:{argb:'FF666666'}}; cC.alignment={vertical:'middle'};
+    });
+    ws.getCell('B18').dataValidation={
+      type:'list',
+      allowBlank:true,
+      formulae:['"Todos,NFI,WASH"'],
+      showErrorMessage:true,
+      errorTitle:'Valor no válido',
+      error:'Selecciona Todos, NFI o WASH'
+    };
+
+    ws.getRow(21).height=10;
+
+    const khr=ws.getRow(22);
+    khr.height=20;
+    ['Kit','Tipo de kit','Cantidad entregada'].forEach((h,i)=>{
+      const c=khr.getCell(i+1);
+      c.value=h; c.font={bold:true,color:{argb:white}};
+      c.fill={type:'pattern',pattern:'solid',fgColor:{argb:darkTeal}};
+      c.border={top:thinCyan,bottom:thinCyan,left:i===0?thinCyan:undefined,right:i===2?thinCyan:undefined};
+      c.alignment={horizontal:i===0?'left':(i===1?'center':'right'),vertical:'middle'};
+    });
+
+    X.kitCatalog.forEach((item,idx)=>{
+      const rIdx=23+idx, r=ws.getRow(rIdx), bg=idx%2===0?bandBlue:white;
+      r.height=19;
+      const cKit=r.getCell(1), cTipo=r.getCell(2), cQty=r.getCell(3);
+      cKit.value=item.kit;
+      cTipo.value=item.tipo;
+      cQty.value=X.allKitRows.length
+        ? {formula:`IF(AND($B$18<>"",$B$18<>"Todos",$B$18<>B${rIdx}),0,SUMIFS(Kits!$F$2:$F$${lastK},Kits!$E$2:$E$${lastK},A${rIdx},Kits!$D$2:$D$${lastK},B${rIdx},Kits!$C$2:$C$${lastK},">="&IF($B$19="",0,$B$19),Kits!$C$2:$C$${lastK},"<="&IF($B$20="",999999,$B$20)))`,result:item.qtyPeriod}
+        : 0;
+      cQty.numFmt=NF;
+      [cKit,cTipo,cQty].forEach((c,ci)=>{
+        c.fill={type:'pattern',pattern:'solid',fgColor:{argb:bg}};
+        c.border={top:thinCyan,bottom:thinCyan,left:ci===0?thinCyan:undefined,right:ci===2?thinCyan:undefined};
+        c.alignment={horizontal:ci===0?'left':(ci===1?'center':'right'),vertical:'middle'};
+      });
+    });
+
+    const totRowIdx=23+X.kitCatalog.length, tr=ws.getRow(totRowIdx);
+    tr.height=20;
+    tr.getCell(1).value='Total kits entregados';
+    tr.getCell(2).value='';
+    tr.getCell(3).value=X.kitCatalog.length
+      ? {formula:`SUBTOTAL(9,C23:C${22+X.kitCatalog.length})`,result:X.kitTotalPeriod}
+      : 0;
+    tr.getCell(3).numFmt=NF;
+    [1,2,3].forEach(ci=>{
+      const c=tr.getCell(ci);
+      c.font={bold:true,color:{argb:white}};
+      c.fill={type:'pattern',pattern:'solid',fgColor:{argb:darkTeal}};
+      c.border={top:thinBlack,bottom:thinBlack,left:ci===1?thinBlack:undefined,right:ci===3?thinBlack:undefined};
+      c.alignment={horizontal:ci===3?'right':'left',vertical:'middle'};
+    });
+    if(X.kitCatalog.length){
+      ws.autoFilter={from:{row:22,column:1},to:{row:22+X.kitCatalog.length,column:3}};
+    }
+
+    // ============ PESTAÑAS OCULTAS DE CÁLCULO ============
+
+    // 1. Pestaña oculta «Registro» (base de Beneficiarios únicos)
+    const rs=wb.addWorksheet('Registro',{state:'hidden',views:[{state:'frozen',ySplit:1}]});
+    rs.columns=[{width:20},{width:16},{width:18},{width:30},{width:12},{width:12},{width:18}];
+    const rsHead=rs.getRow(1);
+    ['Código de familia','Fecha de registro','Estado','Alojamiento','Hombre','Mujer','Total beneficiarios'].forEach((h,i)=>{
+      const c=rsHead.getCell(i+1);
+      c.value=h; c.font={bold:true,color:{argb:white}};
+      c.fill={type:'pattern',pattern:'solid',fgColor:{argb:darkTeal}};
+      c.border=boxBlack;
+    });
+    X.regRows.forEach((rr,idx)=>{
+      const r=rs.getRow(2+idx);
+      r.getCell(1).value=rr.code;
+      const cF=r.getCell(2); cF.value=sitExcelDate(rr.fecha); cF.numFmt='dd/mm/yyyy';
+      r.getCell(3).value=rr.estado;
+      r.getCell(4).value=rr.alojamiento;
+      const cH=r.getCell(5); cH.value=rr.h; cH.numFmt=NF;
+      const cM=r.getCell(6); cM.value=rr.m; cM.numFmt=NF;
+      const cT=r.getCell(7); cT.value=rr.tot; cT.numFmt=NF;
+    });
+    rs.autoFilter={from:{row:1,column:1},to:{row:Math.max(1,X.regRows.length+1),column:7}};
+
+    // 2. Pestaña oculta «Atenciones» (base de Servicios brindados por Hombre y Mujer con deduplicación dinámica)
+    const bs=wb.addWorksheet('Atenciones',{state:'hidden',views:[{state:'frozen',ySplit:1}]});
+    bs.columns=[{width:28},{width:20},{width:14},{width:12},{width:12},{width:12},{width:12},{width:14},{width:14}];
+    const bsHead=bs.getRow(1);
+    ['Servicio','Código de familia','Fecha','Hombre','Mujer','Total','En periodo','Hombre neto','Mujer neta'].forEach((h,i)=>{
+      const c=bsHead.getCell(i+1);
+      c.value=h; c.font={bold:true,color:{argb:white}};
+      c.fill={type:'pattern',pattern:'solid',fgColor:{argb:darkTeal}};
+      c.border=boxBlack;
+    });
+    let prevKey='', startRow=2, prevInBlock=false;
+    X.attRows.forEach((dr,idx)=>{
+      const rIdx=2+idx, r=bs.getRow(rIdx);
+      r.getCell(1).value=dr.servicio;
+      r.getCell(2).value=dr.famCode;
+      const cF=r.getCell(3); cF.value=sitExcelDate(dr.fecha); cF.numFmt='dd/mm/yyyy';
+      const cH=r.getCell(4); cH.value=dr.h; cH.numFmt=NF;
+      const cM=r.getCell(5); cM.value=dr.m; cM.numFmt=NF;
+      const cT=r.getCell(6); cT.value=dr.h+dr.m; cT.numFmt=NF;
+      const inInit=(!X.sitFrom||dr.fecha>=X.sitFrom)&&(!X.sitTo||dr.fecha<=X.sitTo)?1:0;
+      const cP=r.getCell(7);
+      cP.value={formula:`IF(AND(C${rIdx}>=IF(SITREP!$B$1="",0,SITREP!$B$1),C${rIdx}<=IF(SITREP!$D$1="",999999,SITREP!$D$1)),1,0)`,result:inInit};
+      cP.numFmt=NF;
+      let hFormula=`IF(G${rIdx}=1,D${rIdx},0)`, mFormula=`IF(G${rIdx}=1,E${rIdx},0)`;
+      let hRes=inInit?dr.h:0, mRes=inInit?dr.m:0;
+      if(dr.dedup){
+        const blkKey=`${dr.servicio}|${dr.famCode}`;
+        if(blkKey!==prevKey){ prevKey=blkKey; startRow=rIdx; prevInBlock=false; }
+        if(rIdx>startRow){
+          hFormula=`IF(AND(G${rIdx}=1,SUM($G$${startRow}:$G${rIdx-1})=0),D${rIdx},0)`;
+          mFormula=`IF(AND(G${rIdx}=1,SUM($G$${startRow}:$G${rIdx-1})=0),E${rIdx},0)`;
+        }
+        hRes=(inInit&&!prevInBlock)?dr.h:0;
+        mRes=(inInit&&!prevInBlock)?dr.m:0;
+        if(inInit) prevInBlock=true;
+      }
+      const cHN=r.getCell(8); cHN.value={formula:hFormula,result:hRes}; cHN.numFmt=NF;
+      const cMN=r.getCell(9); cMN.value={formula:mFormula,result:mRes}; cMN.numFmt=NF;
+    });
+    bs.autoFilter={from:{row:1,column:1},to:{row:Math.max(1,X.attRows.length+1),column:9}};
+
+    // 3. Pestaña oculta «Kits» (entregas de NFI, WASH y kits de dignidad de Protección)
+    const ks=wb.addWorksheet('Kits',{state:'hidden',views:[{state:'frozen',ySplit:1}]});
+    ks.columns=[{width:20},{width:22},{width:14},{width:16},{width:38},{width:14}];
+    const ksHead=ks.getRow(1);
+    ['Código de familia','Código de asistencia','Fecha','Tipo de kit','Kit','Cantidad'].forEach((h,i)=>{
+      const c=ksHead.getCell(i+1);
+      c.value=h; c.font={bold:true,color:{argb:white}};
+      c.fill={type:'pattern',pattern:'solid',fgColor:{argb:darkTeal}};
+      c.border=boxBlack;
+    });
+    X.allKitRows.forEach((kr,idx)=>{
+      const r=ks.getRow(2+idx);
+      r.getCell(1).value=kr.caso;
+      r.getCell(2).value=kr.code;
+      const cF=r.getCell(3); cF.value=sitExcelDate(kr.fecha); cF.numFmt='dd/mm/yyyy';
+      const cT=r.getCell(4); cT.value=kr.tipo; cT.alignment={horizontal:'center'};
+      r.getCell(5).value=kr.kit;
+      const cQ=r.getCell(6); cQ.value=kr.q; cQ.numFmt=NF;
+    });
+    ks.autoFilter={from:{row:1,column:1},to:{row:Math.max(1,X.allKitRows.length+1),column:6}};
+
+    // 4. Pestaña oculta «Criterios»
+    const cs=wb.addWorksheet('Criterios',{state:'hidden'});
+    cs.columns=[{width:34},{width:110}];
+    cs.getCell('A1').value='Cómo se calcula cada cifra (SITREP versión K)';
+    cs.getCell('A1').font={bold:true,size:13,color:{argb:darkTeal}};
+    criterios.forEach(([a,b],i)=>{
+      const r=cs.getRow(3+i);
+      r.getCell(1).value=a; r.getCell(1).font={bold:true}; r.getCell(1).alignment={vertical:'top'};
+      r.getCell(2).value=b; r.getCell(2).alignment={wrapText:true,vertical:'top'};
+    });
+
+    const buf=await wb.xlsx.writeBuffer();
+    await saveFile(fname,new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    return;
+  }
+
+  // Respaldo sin ExcelJS
+  const wb=XLSX.utils.book_new();
+  const aoa=[
+    ['Fecha desde',X.sitFrom||'','Fecha hasta',X.sitTo||'','Vacío = todo el acumulado'],
+    [],
+    ['Beneficiarios únicos',X.benefUnicos],
+    ['Servicios brindados',X.servBrindados],
+    [],
+    ['TABLA DE SEXO SIMPLIFICADA'],
+    [],
+    ['Tabla de Sexo simplificada'],
+    ['Servicio','Hombre','Mujer','Total','Cantidades entregadas'],
+    ...X.services.map(s=>[s.name,s.h,s.m,s.h+s.m,s.qtyCat?s.qty:null]),
+    [],
+    [],
+    ['Kits entregados (NFI y WASH)'],
+    ['Tipo de kit','Todos'],
+    ['Fecha desde',X.sitFrom||''],
+    ['Fecha hasta',X.sitTo||''],
+    [],
+    ['Kit','Tipo de kit','Cantidad entregada'],
+    ...X.kitCatalog.map(k=>[k.kit,k.tipo,k.qtyPeriod]),
+    ['Total kits entregados','',X.kitTotalPeriod]
+  ];
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'SITREP');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Código de familia','Fecha de registro','Estado','Alojamiento','Hombre','Mujer','Total beneficiarios'],...X.regRows.map(r=>[r.code,r.fecha,r.estado,r.alojamiento,r.h,r.m,r.tot])]),'Registro');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Servicio','Código de familia','Fecha','Hombre','Mujer','Total','Deduplicar'],...X.attRows.map(r=>[r.servicio,r.famCode,r.fecha,r.h,r.m,r.h+r.m,r.dedup?'Sí':'No'])]),'Atenciones');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Código de familia','Código de asistencia','Fecha','Tipo de kit','Kit','Cantidad'],...X.allKitRows.map(r=>[r.caso,r.code,r.fecha||'',r.tipo,r.kit,r.q])]),'Kits');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Concepto','Criterio'],...criterios]),'Criterios');
+  wb.Workbook={Sheets:[{Hidden:0},{Hidden:1},{Hidden:1},{Hidden:1},{Hidden:1}]};
+  await saveFile(fname,xlsxBlob(wb));
+}
