@@ -1,6 +1,7 @@
 /* Herramientas M&E · Novedades de la portada y arranque de la aplicación.
    Agrega cada mejora nueva al inicio de NOVEDADES (la más reciente primero). */
 const NOVEDADES=[
+  ['Diciembre 2026','Matriz de monitoreo: al cargar archivos IMS de Kits NFI / WASH, cada kit incluye una casilla marcada por defecto (con botones para seleccionar o quitar todos) para excluir ítems antes de procesar y exportar la data.'],
   ['Diciembre 2026','Depurador IMS: nueva descarga «SITREP versión K» con filtro dinámico de fechas en la parte superior, indicadores de Beneficiarios únicos y Servicios brindados, Tabla de Sexo simplificada (con imputación determinística a Hombre o Mujer cuando falta o difiere), cantidades entregadas de NFI, WASH y kits de dignidad de Protección, cuadro inferior de kits NFI/WASH y pestañas de cálculo ocultas.']
 ];
 

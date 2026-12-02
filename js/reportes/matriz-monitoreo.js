@@ -1371,7 +1371,7 @@ function mmComputeImsKits(N){
   sorted.forEach(a => {
     if(!N.valid.has(fold(a.socio || '(vacío)'))){ omitSocio++; return; }
     if((F.from || F.to) && (!a.fecha || (F.from && a.fecha < F.from) || (F.to && a.fecha > F.to))){ omitFecha++; return; }
-    const items = a.items.filter(it => F.kcat.has(N.cat[it.ki]));
+    const items = a.items.filter(it => (!N.inc || N.inc[it.ki] !== false) && F.kcat.has(N.cat[it.ki]));
     if(!items.length){ omitSinKits++; return; }
 
     const defP = MMAT.defProj === 'Otro' ? (MMAT.defProjOtro.trim() || 'Otro') : (MMAT.defProj || '');
@@ -1423,7 +1423,7 @@ function mmComputeImsKits(N){
   const omitted = [];
   if(omitSocio) omitted.push(`${fmt(omitSocio)} registro(s) de socio(s) marcados como no válidos`);
   if(omitFecha) omitted.push(`${fmt(omitFecha)} registro(s) fuera del rango de fechas seleccionado`);
-  if(omitSinKits) omitted.push(`${fmt(omitSinKits)} entrega(s) sin kits incluidos en las categorías seleccionadas`);
+  if(omitSinKits) omitted.push(`${fmt(omitSinKits)} entrega(s) sin kits seleccionados o incluidos en las categorías activas`);
   return { outRows, omitted, ajustes };
 }
 
@@ -1841,8 +1841,9 @@ function viewMatrizMonitoreo(){
           body += `<div class="note warn" style="margin-bottom:14px">Responde arriba si deseas extraer el proyecto desde la columna <b>«${esc(MMAT.imsProjCol.label)}»</b> para continuar con la configuración.</div>`;
         } else if(MMAT.imsType === 'nfi' || MMAT.imsType === 'wash'){
           const activeKits = O.kits.map((k, i) => ({ k, i })).filter(x => x.k.total > 0).sort((a, b) => b.k.total - a.k.total);
-          const unmappedCount = activeKits.filter(({ i }) => !O.matProj[i]).length;
+          const unmappedCount = activeKits.filter(({ i }) => (!O.inc || O.inc[i] !== false) && !O.matProj[i]).length;
           const kitRows = activeKits.map(({ k, i }) => {
+            const isInc = !O.inc || O.inc[i] !== false;
             const projCell = MMAT.imsUseProjCol
               ? `<td><span class="muted" style="font-size:13px">Según columna «${esc(MMAT.imsProjCol.label)}»</span></td>`
               : `<td><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
@@ -1850,7 +1851,8 @@ function viewMatrizMonitoreo(){
                 <input type="text" class="in" data-mmproj-otro="${i}" value="${esc(O.matProjOtro[i] || '')}" placeholder="Escribir proyecto…" style="min-width:140px;${O.matProj[i] === 'Otro' ? '' : 'display:none'}">
               </div></td>`;
             return `<tr>
-              <td style="white-space:normal">${esc(k.name)}</td>
+              <td class="kinc"><input type="checkbox" data-mmkitinc="${i}" ${isInc ? 'checked' : ''} aria-label="Incluir ${esc(k.name)}"></td>
+              <td style="white-space:normal" class="${isInc ? '' : 'muted'}">${esc(k.name)}</td>
               <td class="num">${fmt(k.total)}</td>
               ${projCell}
               <td><select class="in kitcat kitcat-${O.cat[i].toLowerCase()}" data-mmcat="${i}">${['NFI','WASH','Otro'].map(c => `<option ${O.cat[i] === c ? 'selected' : ''}>${c}</option>`).join('')}</select></td>
@@ -1863,9 +1865,10 @@ function viewMatrizMonitoreo(){
               : `Los proyectos se identificaron automáticamente a partir del nombre de cada kit (ECHO → <b>ECHO ALERT</b>, DHR/US → <b>DHR Emergencia</b>).`;
           body += `<h2>Configuración de kits (NFI / WASH) y Proyecto</h2>
           <div class="panel">
-            <p class="muted" style="margin:0 0 10px;font-size:13.5px">${esc(O.cfg.catNote)} ${kitProjNote}</p>
+            <p class="muted" style="margin:0 0 10px;font-size:13.5px">${esc(O.cfg.catNote)} Desmarca «Incluir» para dejar un kit fuera del procesamiento. ${kitProjNote}</p>
             ${MMAT.imsUseProjCol && MMAT.imsProjCol.nonEmpty < MMAT.imsProjCol.total ? `<div style="margin-bottom:12px">${defProjHtml}</div>` : ''}
-            <div class="scroll"><table class="kits"><thead><tr><th>Kit</th><th class="num">Cantidad</th><th>Proyecto</th><th>Tipo</th></tr></thead><tbody>${kitRows}</tbody></table></div>
+            <div class="row" style="margin:0 0 8px"><button class="btn sm" type="button" id="mmKitsAll">Seleccionar todos</button><button class="btn sm" type="button" id="mmKitsNone">Quitar todos</button></div>
+            <div class="scroll"><table class="kits"><thead><tr><th>Incluir</th><th>Kit</th><th class="num">Cantidad</th><th>Proyecto</th><th>Tipo</th></tr></thead><tbody>${kitRows}</tbody></table></div>
           </div>`;
         } else if(MMAT.imsType === 'comunitarias'){
           body += `<h2>Configuración de Actividades comunitarias</h2>
@@ -2253,6 +2256,7 @@ function mmApplyImsType(t){
     else if(t === 'nfi' || t === 'wash') obj = nfiLoad(MMAT.wb, MMAT.file.name, S.registro || null, t);
     else obj = salLoad(MMAT.wb, MMAT.file.name, S.registro || null, t);
     if(obj && (t === 'nfi' || t === 'wash') && Array.isArray(obj.kits)){
+      if(!Array.isArray(obj.inc)) obj.inc = obj.kits.map(() => true);
       obj.matProj = obj.kits.map(k => mmKitNameProj(k));
       obj.matProjOtro = obj.kits.map(() => '');
     }
@@ -2457,6 +2461,25 @@ function bindMatrizMonitoreo(){
       navKeepScroll();
     });
     if(MMAT.imsType === 'nfi' || MMAT.imsType === 'wash'){
+      const syncKitRow = (chk) => {
+        const i = +chk.dataset.mmkitinc;
+        if(!Array.isArray(O.inc)) O.inc = O.kits.map(() => true);
+        O.inc[i] = chk.checked;
+        const tr = chk.closest('tr');
+        if(tr && tr.children[1]) tr.children[1].classList.toggle('muted', !chk.checked);
+      };
+      document.querySelectorAll('[data-mmkitinc]').forEach(chk => chk.onchange = () => {
+        syncKitRow(chk);
+        mmRefreshOutput();
+      });
+      on('#mmKitsAll', 'click', () => {
+        document.querySelectorAll('[data-mmkitinc]').forEach(chk => { chk.checked = true; syncKitRow(chk); });
+        mmRefreshOutput();
+      });
+      on('#mmKitsNone', 'click', () => {
+        document.querySelectorAll('[data-mmkitinc]').forEach(chk => { chk.checked = false; syncKitRow(chk); });
+        mmRefreshOutput();
+      });
       document.querySelectorAll('[data-mmproj]').forEach(sel => sel.onchange = () => {
         const i = +sel.dataset.mmproj; O.matProj[i] = sel.value;
         const inp = document.querySelector(`[data-mmproj-otro="${i}"]`);
