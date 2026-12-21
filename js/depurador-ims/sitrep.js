@@ -7,6 +7,129 @@ const SIT_ALOJ_NAMES=['Polideportivo José María Vargas','Estadio César Nieves
 const SIT_NO_KIT_RE=/^(n[uú]mero de|litros de)|\b(usos\s+(de\s+)?(ba[nñ]os|duchas|lavander[ií]a)|personas\s+del\s+grupo\s+que\s+usaron\s+el\s+servicio|litros\s+de\s+agua\s+potable|personas\s+que\s+accedieron\s+al\s+servicio)\b/i;
 const sitIsWashKit=name=>/\b(bidon|bidones|filtro|filtros|higiene|tobo|tobos)\b/.test(fold(name));
 const sitKitType=(formType,name)=>formType==='wash'||sitIsWashKit(name)?'WASH':'NFI';
+const sitIsComSalud=a=>!!a&&fold(a.tipoAct)==='actividades de salud y smaps';
+const sitSocioLabel=v=>toText(v)||'(vacío)';
+const sitSocioKey=v=>fold(sitSocioLabel(v));
+function sitExclSet(){
+  if(!S.mm) return new Set();
+  if(!(S.mm.sitExclSocios instanceof Set)) S.mm.sitExclSocios=new Set();
+  return S.mm.sitExclSocios;
+}
+const sitSocioOk=v=>!sitExclSet().has(sitSocioKey(v));
+function sitComSex(a,stats){
+  const pos=v=>Math.max(0,Number(v)||0);
+  let h=pos(a.ninos)+pos(a.hombres)+pos(a.hombres60);
+  let m=pos(a.ninas)+pos(a.mujeres)+pos(a.mujeres60);
+  const nr=pos(a.nr);
+  if(nr>0){
+    if(stats) stats.imputed+=nr;
+    const half=Math.floor(nr/2), rem=nr-half*2;
+    h+=half; m+=half;
+    if(rem){
+      const seed=sitHashStr(`com|${a.code||a.n||''}|${a.fecha||''}`);
+      if(seed%2===0) m+=1; else h+=1;
+    }
+  }
+  return {h,m,tot:h+m};
+}
+function sitSocioCatalog(){
+  const M=S.mm; if(!M) return [];
+  const F=M.filters||{}, inP=d=>!!d&&(!F.from||d>=F.from)&&(!F.to||d<=F.to);
+  const TAG={salud:'Salud',mental:'Salud mental',comunitarias:'Comunitarias (Salud y SMAPS)',proteccion:'Protección',psicosocial:'Psicosocial',nfi:'NFI',wash:'WASH'};
+  const map=new Map();
+  const touch=(raw,tag)=>{
+    const label=sitSocioLabel(raw), key=fold(label);
+    let cur=map.get(key);
+    if(!cur){ cur={key,label,forms:[],formSet:new Set(),recPer:0,recAll:0,actPer:0,actAll:0,partPer:0,partAll:0}; map.set(key,cur); }
+    if(!cur.formSet.has(tag)){ cur.formSet.add(tag); cur.forms.push(tag); }
+    return cur;
+  };
+  mmIncluded().forEach(it=>{
+    if(it.type==='registro') return;
+    const o=it.obj, tag=TAG[it.type]||it.label;
+    if(it.type==='comunitarias'){
+      (o.rows||[]).forEach(a=>{
+        if(!sitIsComSalud(a)||(o.sel&&!o.sel.has(a.type))) return;
+        const c=touch(a.socio,tag), tot=sitComSex(a).tot;
+        c.actAll++; c.partAll+=tot;
+        if(inP(a.fecha)){ c.actPer++; c.partPer+=tot; }
+      });
+      return;
+    }
+    (o.rows||[]).forEach(a=>{
+      const c=touch(a.socio,tag);
+      c.recAll++;
+      if(inP(a.fecha)) c.recPer++;
+    });
+  });
+  return [...map.values()].map(s=>{
+    const parts=[];
+    if(s.recPer>0) parts.push(`${fmt(s.recPer)} reg.`);
+    if(s.actPer>0) parts.push(`${fmt(s.actPer)} act. (${fmt(s.partPer)} pers.)`);
+    if(!parts.length) parts.push(`0 en periodo (${fmt(s.recAll+s.actAll)} total)`);
+    s.meta=`${s.forms.join(', ')} · ${parts.join(' · ')}`;
+    return s;
+  }).sort((a,b)=>(b.recPer+b.partPer)-(a.recPer+a.partPer)||(b.recAll+b.partAll)-(a.recAll+a.partAll)||a.label.localeCompare(b.label,'es'));
+}
+function sitSociosSummaryText(){
+  const list=sitSocioCatalog();
+  if(!list.length) return 'Sin formularios con campo de socio implementador';
+  const excl=sitExclSet(), inc=list.filter(s=>!excl.has(s.key)), out=list.filter(s=>excl.has(s.key));
+  if(!out.length) return `Todos (${list.length}): ${list.map(s=>s.label).join(', ')}.`;
+  if(!inc.length) return `Ninguno seleccionado (0 de ${list.length}). Excluidos: ${out.map(s=>s.label).join(', ')}.`;
+  return `Incluidos (${inc.length} de ${list.length}): ${inc.map(s=>s.label).join(', ')}. Excluidos: ${out.map(s=>s.label).join(', ')}.`;
+}
+function sitSociosPanelHtml(){
+  const list=sitSocioCatalog();
+  if(!list.length) return '<p class="muted" style="margin:0;font-size:13.5px">No hay formularios incluidos con socios o equipos implementadores para filtrar.</p>';
+  const excl=sitExclSet(), selN=list.filter(s=>!excl.has(s.key)).length;
+  const stCls=selN===list.length?'ok':(selN?'warn':'bad');
+  const stTxt=selN===list.length?`Todos (${list.length})`:`${selN} de ${list.length} seleccionados`;
+  return `<div class="row" style="justify-content:space-between;margin:0 0 8px;gap:8px">
+    <div class="row" style="gap:6px"><button class="btn sm" type="button" data-sitsoc-all>Seleccionar todos</button><button class="btn sm" type="button" data-sitsoc-none>Quitar todos</button></div>
+    <span class="status ${stCls}" data-sitsoc-cnt data-sitsoc-badge="1">${stTxt}</span>
+  </div>
+  <div style="max-height:195px;overflow:auto;padding-right:4px">
+    ${list.map(s=>`<label class="check" style="margin:5px 0;font-size:13.5px"><input type="checkbox" data-sitsoc="${esc(s.key)}" ${excl.has(s.key)?'':'checked'} style="margin-top:2px"><span><b>${esc(s.label)}</b> <span class="muted" style="font-size:12.5px">· ${esc(s.meta)}</span></span></label>`).join('')}
+  </div>
+  <p class="muted" style="font-size:12.5px;margin:8px 0 0">Marca los socios o equipos implementadores que deben contar en ambos SITREP (atenciones, kits y actividades comunitarias de Salud y SMAPS).</p>`;
+}
+function sitSociosDetailsHtml(){
+  const list=sitSocioCatalog();
+  if(!list.length) return '';
+  const excl=sitExclSet(), selN=list.filter(s=>!excl.has(s.key)).length, filtered=selN!==list.length;
+  return `<details class="cat" style="margin:2px 0" ${filtered?'open':''}>
+    <summary><span>Socios / equipos a contar</span><span class="cnt" data-sitsoc-cnt>${filtered?`${selN} de ${list.length} seleccionados`:`Todos (${list.length})`}</span></summary>
+    <div class="body">
+      <div class="row" style="margin:4px 0 6px;gap:6px"><button class="btn sm" type="button" data-sitsoc-all>Seleccionar todos</button><button class="btn sm" type="button" data-sitsoc-none>Quitar todos</button></div>
+      ${list.map(s=>`<label style="align-items:flex-start;padding:3px 0"><input type="checkbox" data-sitsoc="${esc(s.key)}" ${excl.has(s.key)?'':'checked'} style="margin-top:3px"><span><b>${esc(s.label)}</b> <span class="cnt">· ${esc(s.meta)}</span></span></label>`).join('')}
+    </div>
+  </details>`;
+}
+function bindSitSocios(root){
+  if(!root) return;
+  const upd=()=>{
+    const bxs=[...root.querySelectorAll('[data-sitsoc]')];
+    if(!bxs.length) return;
+    const selN=bxs.filter(b=>b.checked).length, tot=bxs.length;
+    const cnt=root.querySelector('[data-sitsoc-cnt]');
+    if(cnt){
+      cnt.textContent=selN===tot?`Todos (${tot})`:`${selN} de ${tot} seleccionados`;
+      if(cnt.dataset.sitsocBadge){
+        cnt.className=`status ${selN===tot?'ok':(selN?'warn':'bad')}`;
+      }
+    }
+  };
+  root.querySelectorAll('[data-sitsoc]').forEach(cb=>cb.onchange=()=>{
+    const excl=sitExclSet();
+    if(cb.checked) excl.delete(cb.dataset.sitsoc); else excl.add(cb.dataset.sitsoc);
+    upd();
+  });
+  const btnAll=root.querySelector('[data-sitsoc-all]');
+  if(btnAll) btnAll.onclick=()=>{ const excl=sitExclSet(); root.querySelectorAll('[data-sitsoc]').forEach(cb=>{ cb.checked=true; excl.delete(cb.dataset.sitsoc); }); upd(); };
+  const btnNone=root.querySelector('[data-sitsoc-none]');
+  if(btnNone) btnNone.onclick=()=>{ const excl=sitExclSet(); root.querySelectorAll('[data-sitsoc]').forEach(cb=>{ cb.checked=false; excl.add(cb.dataset.sitsoc); }); upd(); };
+}
 const sitExcelDate=ymdStr=>{
   if(!ymdStr||!/^\d{4}-\d{2}-\d{2}$/.test(ymdStr)) return null;
   const [y,m,d]=ymdStr.split('-').map(Number);
@@ -50,6 +173,7 @@ function sitrepData(){
       if(!kitMap.has(key)) kitMap.set(key,{kit:k.name,tipo,qtyPeriod:0,qtyAll:0});
     });
     o.rows.forEach(a=>{
+      if(!sitSocioOk(a.socio)) return;
       const cats=new Set(), allCats=new Set(), inPer=inP(a.fecha), st=sitState(a.estado);
       a.items.forEach(x=>{
         const k=o.kits[x.ki];
@@ -81,14 +205,27 @@ function sitrepData(){
   const kitFrom=F.from||kitDates[0]||'', kitTo=F.to||kitDates[kitDates.length-1]||'';
   const kitTotalPeriod=kitCatalog.reduce((s,x)=>s+x.qtyPeriod,0);
   ['salud','mental'].forEach(t=>{ const it=by(t); if(!it) return; has.health=true; it.obj.rows.forEach(a=>{
+    if(!sitSocioOk(a.socio)) return;
     if(a.fecha) addAgg('Health',sitState(a.estado),a.fecha,1);
     if(inP(a.fecha)) R.health[sitState(a.estado)]++; }); });
-  { const it=by('proteccion'); if(it){ has.prot=true; it.obj.rows.forEach(a=>{
+  { const it=by('comunitarias'); if(it){ const o=it.obj; o.rows.forEach(a=>{
+    if(!sitIsComSalud(a)||(o.sel&&!o.sel.has(a.type))) return;
+    has.health=true;
+    if(!sitSocioOk(a.socio)) return;
+    const tot=sitComSex(a).tot;
+    if(a.fecha&&tot>0) addAgg('Health',sitState(a.estado),a.fecha,tot);
+    if(inP(a.fecha)&&tot>0) R.health[sitState(a.estado)]+=tot; }); } }
+  const protIt=by('proteccion');
+  if(protIt){ has.prot=true; protIt.obj.rows.forEach(a=>{
+    if(!sitSocioOk(a.socio)) return;
+    if(a.fecha) addAgg('Protection',sitState(a.estado),a.fecha,1);
+    if(inP(a.fecha)) R.prot[sitState(a.estado)]++; }); }
+  { const it=by('psicosocial'); if(it){ has.prot=true; it.obj.rows.forEach(a=>{
+    if(!sitSocioOk(a.socio)) return;
+    const crossed=a.cross&&protIt&&a.cross.some(b=>sitSocioOk(b.socio));
+    if(crossed) return;
     if(a.fecha) addAgg('Protection',sitState(a.estado),a.fecha,1);
     if(inP(a.fecha)) R.prot[sitState(a.estado)]++; }); } }
-  { const it=by('psicosocial'); if(it){ has.prot=true; it.obj.rows.forEach(a=>{
-    if(a.fecha&&!a.cross) addAgg('Protection',sitState(a.estado),a.fecha,1);
-    if(inP(a.fecha)&&!a.cross) R.prot[sitState(a.estado)]++; }); } }
   const kitDet=[...kitDetailMap.values()].sort((a,b)=>a.sector.localeCompare(b.sector)||a.estado.localeCompare(b.estado)||a.famCode.localeCompare(b.famCode)||a.fecha.localeCompare(b.fecha));
   const aggDet=[...aggMap.values()].sort((a,b)=>a.sector.localeCompare(b.sector)||a.estado.localeCompare(b.estado)||a.fecha.localeCompare(b.fecha));
   const detailRows=[...aggDet,...kitDet];
@@ -107,8 +244,9 @@ async function sitrepExport(){
     ['CCCM','Todas las personas del Registro de Familias cuyas familias marcaron como alojamiento: Polideportivo José María Vargas, Estadio César Nieves, Estadio Playa Grande, Campo de golf o Mare Abajo. Todas se asignan a La Guaira. Periodo según la fecha de registro.'],
     ['Shelter and settlements','Personas distintas (integrantes de la familia según el Registro) de las entregas que incluyeron kits clasificados como NFI, por estado de la entrega. «Cantidades entregadas»: unidades de kits NFI.'],
     ['WASH','Misma lógica que Shelter, con los kits clasificados como WASH (de los formularios NFI y WASH).'],
-    ['Health','Número de líneas de los formularios de salud y salud mental (cada línea es una persona atendida), por estado de la atención.'],
+    ['Health','Número de líneas de los formularios de salud y salud mental (cada línea es una persona atendida) más la suma de participantes de las actividades comunitarias cuyo Tipo de actividad es «Actividades de salud y SMAPS», por estado de la atención o actividad.'],
     ['Protection','Número de líneas del formulario de protección más las líneas de atención psicosocial (cada línea es una persona atendida), por estado de la atención. Las atenciones psicosociales que también están registradas en el formulario de protección se cuentan una sola vez.'],
+    ['Socios / equipos implementadores',sitSociosSummaryText()],
     ['Estados','Las personas de estados distintos a La Guaira, Carabobo, Distrito Capital, Miranda y Yaracuy, o sin estado registrado, se suman a La Guaira.'],
     ['Familias (Total)','Todas las familias del Registro de Familias registradas en el periodo.'],
     ['Personas (Total)','Todas las personas (integrantes) de esas familias del Registro de Familias.'],
@@ -419,6 +557,7 @@ function sitrepKData(){
       if(!kitMap.has(key)) kitMap.set(key,{kit:k.name,tipo,qtyPeriod:0,qtyAll:0});
     });
     o.rows.forEach(a=>{
+      if(!sitSocioOk(a.socio)) return;
       const cats=new Set(), allCats=new Set(), inPer=inP(a.fecha);
       a.items.forEach(x=>{
         const k=o.kits[x.ki];
@@ -459,44 +598,58 @@ function sitrepKData(){
     });
   });
 
-  // 3. Salud y Salud mental -> Salud
+  // 3. Salud, Salud mental y Actividades comunitarias ("Actividades de salud y SMAPS") -> Salud
   ['salud','mental'].forEach(t=>{
     const it=by(t); if(!it) return;
     it.obj.rows.forEach((a,idx)=>{
-      if(!a.fecha) return;
+      if(!a.fecha||!sitSocioOk(a.socio)) return;
       const sx=sitResolveSex(a.p,a.benef,`${t}|${a.pkey||a.code||idx}`,sexCache,stats);
       const h=sx==='Hombre'?1:0, m=sx==='Mujer'?1:0;
       addAgg('Salud',a.fecha,h,m);
       if(inP(a.fecha)){ cnt.salud.h+=h; cnt.salud.m+=m; }
     });
   });
-
-  // 4. Protección (con kits de dignidad) y Atención psicosocial (sin cruce duplicado) -> Protección
   {
-    const it=by('proteccion');
+    const it=by('comunitarias');
     if(it){
-      it.obj.rows.forEach((a,idx)=>{
-        const inPer=inP(a.fecha);
-        if(a.fecha){
-          const sx=sitResolveSex(a.p,a.benef,`prot|${a.pkey||a.code||idx}`,sexCache,stats);
-          const h=sx==='Hombre'?1:0, m=sx==='Mujer'?1:0;
-          addAgg('Protección',a.fecha,h,m);
-          if(inPer){ cnt.prot.h+=h; cnt.prot.m+=m; }
-        }
-        [['Echo kit dignidad',a.kitEcho],['US kit dignidad',a.kitUs],['DHR Kit dignidad',a.kitDhr]].forEach(([kName,q])=>{
-          if(!q||q<=0) return;
-          allKitRows.push({caso:a.caso||'',code:a.code||'',fecha:a.fecha||null,tipo:'Protección',kit:kName,q});
-          if(a.fecha) allDates.push(a.fecha);
-          if(inPer) cnt.prot.qty+=q;
-        });
+      const o=it.obj;
+      o.rows.forEach(a=>{
+        if(!a.fecha||!sitIsComSalud(a)||(o.sel&&!o.sel.has(a.type))||!sitSocioOk(a.socio)) return;
+        const {h,m}=sitComSex(a,stats);
+        if(h===0&&m===0) return;
+        addAgg('Salud',a.fecha,h,m);
+        if(inP(a.fecha)){ cnt.salud.h+=h; cnt.salud.m+=m; }
       });
     }
+  }
+
+  // 4. Protección (con kits de dignidad) y Atención psicosocial (sin cruce duplicado) -> Protección
+  const protItK=by('proteccion');
+  if(protItK){
+    protItK.obj.rows.forEach((a,idx)=>{
+      if(!sitSocioOk(a.socio)) return;
+      const inPer=inP(a.fecha);
+      if(a.fecha){
+        const sx=sitResolveSex(a.p,a.benef,`prot|${a.pkey||a.code||idx}`,sexCache,stats);
+        const h=sx==='Hombre'?1:0, m=sx==='Mujer'?1:0;
+        addAgg('Protección',a.fecha,h,m);
+        if(inPer){ cnt.prot.h+=h; cnt.prot.m+=m; }
+      }
+      [['Echo kit dignidad',a.kitEcho],['US kit dignidad',a.kitUs],['DHR Kit dignidad',a.kitDhr]].forEach(([kName,q])=>{
+        if(!q||q<=0) return;
+        allKitRows.push({caso:a.caso||'',code:a.code||'',fecha:a.fecha||null,tipo:'Protección',kit:kName,q});
+        if(a.fecha) allDates.push(a.fecha);
+        if(inPer) cnt.prot.qty+=q;
+      });
+    });
   }
   {
     const it=by('psicosocial');
     if(it){
       it.obj.rows.forEach((a,idx)=>{
-        if(!a.fecha||a.cross) return;
+        if(!a.fecha||!sitSocioOk(a.socio)) return;
+        const crossed=a.cross&&protItK&&a.cross.some(b=>sitSocioOk(b.socio));
+        if(crossed) return;
         const sx=sitResolveSex(a.p,a.benef,`psi|${a.pkey||a.code||idx}`,sexCache,stats);
         const h=sx==='Hombre'?1:0, m=sx==='Mujer'?1:0;
         addAgg('Protección',a.fecha,h,m);
@@ -539,7 +692,8 @@ async function sitrepKExport(){
     ['Asignación de sexo (Hombre / Mujer)',`Toda persona sin sexo registrado o con un valor distinto de Hombre o Mujer se asigna de forma determinística a Hombre o Mujer (por condición de embarazo/lactancia, por nombre de pila, por terminación del nombre o por semilla fija por persona), garantizando que Hombre + Mujer cuadre al 100 % con el Total. Registros con sexo imputado en esta corrida: ${X.imputedSex}.`],
     ['Alojamiento temporal','Personas del Registro de Familias cuyas familias marcaron como alojamiento: Polideportivo José María Vargas, Estadio César Nieves, Estadio Playa Grande, Campo de golf o Mare Abajo, según la fecha de registro.'],
     ['Artículos esenciales','Personas distintas (integrantes de la familia según el Registro, sin repetir familia en el periodo seleccionado) beneficiadas por entregas de kits clasificados como NFI. «Cantidades entregadas»: suma de unidades de kits NFI.'],
-    ['Salud','Atenciones de los formularios de salud y salud mental (cada línea representa a una persona atendida en esa consulta/sesión), desglosadas por sexo.'],
+    ['Salud','Atenciones de los formularios de salud y salud mental (cada línea representa a una persona atendida en esa consulta/sesión) más la suma de participantes de las actividades comunitarias cuyo Tipo de actividad es «Actividades de salud y SMAPS», desglosadas por sexo (niños y hombres en Hombre; niñas y mujeres en Mujer).'],
+    ['Socios / equipos implementadores',sitSociosSummaryText()],
     ['Agua, Saneamiento e Higiene','Personas distintas (integrantes de la familia según el Registro, sin repetir familia en el periodo seleccionado) beneficiadas por entregas de kits WASH, incluyendo tanto el formulario WASH como los kits del formulario NFI que tributan a WASH (bidones, filtros de agua, kits de higiene, tobos o los clasificados manualmente como WASH). Se excluyen columnas de usos/litros de servicios. «Cantidades entregadas»: suma de unidades de kits WASH.'],
     ['Protección','Atenciones del formulario de protección más las atenciones psicosociales no duplicadas con protección, desglosadas por sexo. «Cantidades entregadas»: suma de kits de dignidad registrados en el Excel de protección (Echo kit dignidad, US kit dignidad y DHR Kit dignidad).'],
     ['Cuadro inferior de kits (NFI y WASH)','Lista el catálogo de kits NFI y WASH entregados con filtro dinámico por Tipo de kit (Todos, NFI o WASH) y rango de fechas vinculado por defecto a B1 y D1.'],

@@ -110,7 +110,7 @@ async function mmProcess(){
       items.push({type:r.type,label:mmLabel(r.type),file:r.f.name,obj}); }
     { const pr=items.find(x=>x.type==='proteccion'&&x.obj.rows), ps=items.find(x=>x.type==='psicosocial'&&x.obj.rows); if(pr&&ps){ salAttachComp(pr.obj,ps.obj.rows,ps.file); salAttachComp(ps.obj,pr.obj.rows,pr.file); } }
     const ds=[]; items.forEach(it=>{ const o=it.obj; if(o.fatal&&o.fatal.length) return; if(o.minDate) ds.push(o.minDate); if(o.maxDate) ds.push(o.maxDate); });
-    ds.sort(); S.mm={items,open:0,inc:new Set(items.map((_,i)=>i)),filters:{from:ds[0]||'',to:ds[ds.length-1]||'',cats:{}},minDate:ds[0]||'',maxDate:ds[ds.length-1]||'',title:'Informe global de asistencia',notes:''};
+    ds.sort(); S.mm={items,open:0,inc:new Set(items.map((_,i)=>i)),sitExclSocios:new Set(),filters:{from:ds[0]||'',to:ds[ds.length-1]||'',cats:{}},minDate:ds[0]||'',maxDate:ds[ds.length-1]||'',title:'Informe global de asistencia',notes:''};
     S.mode=MULTI_MODULE; S.step=2;
   }catch(e){ console.error(e); toast('No se pudieron procesar los archivos: '+(e.message||e)); }
   finally{ busy(false); render(); }
@@ -167,8 +167,8 @@ function mmSumRows(){ const M=S.mm; mmApplyPeriod();
 function mmViewReview(){
   const M=S.mm, dates=M.items.filter(mmOk).flatMap(it=>(it.obj.rows||it.obj.fams||[]).map(a=>a.fecha||a.created).filter(Boolean));
   return `<h1>Datos a procesar</h1>
-  <p class="lead">El periodo se aplica a todos los formularios. Marca qué formularios se incluyen en la tabla global para Power BI y en el informe global.</p>
-  <div class="grid2"><div><h2 style="margin-top:0">Periodo</h2><div class="panel">${periodPanel('mm',M.minDate,M.maxDate,M.filters,dates,'mmrange','Según la fecha de registro, de atención, de actividad o de entrega de cada formulario.')}</div></div><div></div></div>
+  <p class="lead">El periodo se aplica a todos los formularios. Marca qué formularios se incluyen en las salidas globales y qué socios o equipos implementadores deben contar en el SITREP.</p>
+  <div class="grid2"><div><h2 style="margin-top:0">Periodo</h2><div class="panel">${periodPanel('mm',M.minDate,M.maxDate,M.filters,dates,'mmrange','Según la fecha de registro, de atención, de actividad o de entrega de cada formulario.')}</div></div><div><h2 style="margin-top:0">Socios / equipos implementadores (SITREP)</h2><div class="panel" id="mmSitSocios">${sitSociosPanelHtml()}</div></div></div>
   <h2>Resumen por formulario</h2>
   <div class="scroll"><table><thead><tr><th>Formulario</th><th class="num">Registros</th><th class="num">Personas o cantidades</th><th class="num">Con observaciones</th><th>Incluir</th></tr></thead><tbody id="mmSum">${mmSumRows()}</tbody></table></div>
   <div class="actions"><button class="btn" type="button" id="back">Volver a la verificación</button><button class="btn primary" type="button" id="next">Continuar a exportar</button></div>`;
@@ -262,7 +262,7 @@ function mmViewExport(){
       <div class="field" style="margin-bottom:8px"><label for="mmTitle">Título</label><input class="in" id="mmTitle" style="width:100%" maxlength="70" value="${esc(M.title)}"></div>
       <div class="field" style="margin-bottom:8px"><label for="mmNotes">Observaciones (opcional)</label><textarea class="in" id="mmNotes" rows="3" style="width:100%;resize:vertical" maxlength="800">${esc(M.notes)}</textarea></div>
       <button class="btn primary" type="button" id="mmPdfBtn">Descargar PDF</button></div>
-    <div class="exp"><h3>SITREP</h3><p>Descarga el Excel del SITREP en su versión clásica por sector y estado, o en la <b>versión K</b> (Beneficiarios únicos, Servicios brindados, Tabla de Sexo simplificada por Hombre y Mujer con imputación automática, cantidades entregadas de NFI, WASH y kits de dignidad de Protección, cuadro inferior de kits NFI/WASH, filtro superior de fechas y pestañas de cálculo ocultas).</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" id="mmSitrep">Descargar SITREP</button><button class="btn primary" type="button" id="mmSitrepK">Descargar SITREP versión K</button></div></div>
+    <div class="exp"><h3>SITREP</h3><p>Descarga el Excel del SITREP en su versión clásica por sector y estado, o en la <b>versión K</b> (Beneficiarios únicos, Servicios brindados, Tabla de Sexo simplificada por Hombre y Mujer con imputación automática, participantes de «Actividades de salud y SMAPS» en Salud, cantidades entregadas de NFI, WASH y kits de dignidad de Protección, cuadro inferior de kits NFI/WASH, filtro superior de fechas y pestañas de cálculo ocultas).</p><div id="mmSitSociosExp">${sitSociosDetailsHtml()}</div><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" id="mmSitrep">Descargar SITREP</button><button class="btn primary" type="button" id="mmSitrepK">Descargar SITREP versión K</button></div></div>
     <div class="exp"><h3>Tablero interactivo</h3><p>Un tablero con filtros de periodo, estado, municipio, parroquia y socio: resultados por formulario, desagregación por edad y sexo, población clave, histórico, ubicaciones y socios. Se puede exportar en PDF con los filtros aplicados.</p><button class="btn primary" type="button" data-opendash>Abrir tablero</button></div>
   </div>
   <div class="actions"><button class="btn" type="button" id="back">Volver</button><button class="btn" type="button" id="restart">Procesar otros archivos</button></div>`;
@@ -288,12 +288,15 @@ function mmBind(){
   }
   if(S.step===3){
     const dates=M.items.filter(mmOk).flatMap(it=>(it.obj.rows||it.obj.fams||[]).map(a=>a.fecha||a.created).filter(Boolean));
-    bindPeriod('mm',M.filters,dates,'mmrange',()=>{ $('#mmSum').innerHTML=mmSumRows(); bindInc(); });
-    const bindInc=()=>document.querySelectorAll('[data-minc]').forEach(b=>b.onchange=()=>{ const i=+b.dataset.minc; if(b.checked) M.inc.add(i); else M.inc.delete(i); }); bindInc();
+    const refreshSitSoc=()=>{ const el=$('#mmSitSocios'); if(el){ el.innerHTML=sitSociosPanelHtml(); bindSitSocios(el); } };
+    bindPeriod('mm',M.filters,dates,'mmrange',()=>{ $('#mmSum').innerHTML=mmSumRows(); bindInc(); refreshSitSoc(); });
+    const bindInc=()=>document.querySelectorAll('[data-minc]').forEach(b=>b.onchange=()=>{ const i=+b.dataset.minc; if(b.checked) M.inc.add(i); else M.inc.delete(i); refreshSitSoc(); }); bindInc();
+    bindSitSocios($('#mmSitSocios'));
     on('#back','click',()=>{ S.step=2; render(); }); on('#next','click',()=>{ S.step=4; render(); });
   }
   if(S.step===4){
     const run=fn=>async()=>{ busy(true); await nextFrame(); try{ await fn(); }catch(e){ console.error(e); toast('Error al exportar: '+(e.message||e)); } busy(false); };
+    bindSitSocios($('#mmSitSociosExp'));
     document.querySelectorAll('[data-mmclean]').forEach(b=>b.onclick=run(()=>mmExportClean(+b.dataset.mmclean)));
     on('#mmPbi','click',run(mmExportPbi)); on('#mmPdfBtn','click',run(mmPdf)); on('#mmSitrep','click',run(sitrepExport)); on('#mmSitrepK','click',run(sitrepKExport));
     on('#mmTitle','input',e=>{ M.title=e.target.value; }); on('#mmNotes','input',e=>{ M.notes=e.target.value; });
