@@ -43,9 +43,10 @@ function isKitCol(sh,x,usedIdx,lastMetaIdx){
   if(!x.label||usedIdx.has(x.i)||WASH_NO_KIT_RE.test(x.label)||KIT_META_RE.test(x.label)) return false;
   if(/^(cantidad|cant\.?)\b/i.test(x.label)) return true;
   if(lastMetaIdx>=0&&x.i>lastMetaIdx){
-    if(KIT_WORD_RE.test(fold(x.label))) return true;
     const vals=sh.rows.map(r=>r.r[x.i]).filter(v=>v!=null&&String(v).trim()!=='');
-    if(vals.length&&vals.every(v=>toNum(v)!==undefined)) return true;
+    if(!vals.length) return false;
+    const nums=vals.map(toNum);
+    if(nums.every(q=>q===null||(typeof q==='number'&&q>=0&&Number.isInteger(q)))&&nums.some(q=>q!==null)) return true;
   }
   return false;
 }
@@ -76,12 +77,14 @@ function nfiLoad(wb,fileName,REG,forced){
     a.sel=cfg.sel.map(s=>({proj:s.proj,label:s.l.replace(/^Seleccione los kits (entregados )?/i,''),list:selTok(g(x,s.k))}));
     a.items=[]; a.badQty=[];
     N.kits.forEach((k,ki)=>{ const raw=x.r[k.i]; if(raw==null||String(raw).trim()==='') return; const q=toNum(raw);
+      if(q===null) return;
       if(q===undefined||q<0||!Number.isInteger(q)){ a.badQty.push(`${k.name}: ${raw}`); return; }
       if(!q) return;
       const hit=a.sel.find(s=>s.list.some(t=>match(t,k.name)));
       const proj=hit?hit.proj:(k.proj||(cfg.projCol&&a.proyecto?(fold(a.proyecto)==='us'?'DHR':a.proyecto):'Sin datos'));
       a.items.push({ki,q,proj}); k.total+=q; });
     a.serv=N.services.map(sv=>{ const raw=x.r[sv.i]; if(raw==null||String(raw).trim()==='') return 0; const q=toNum(raw);
+      if(q===null) return 0;
       if(q===undefined||q<0){ a.badQty.push(`${sv.label}: ${raw}`); return 0; } sv.total+=q; return q; });
     // Kits marcados en las columnas de proyecto sin cantidad entregada
     a.selNoQty=[]; a.sel.forEach(s=>s.list.forEach(t=>{ if(!a.items.some(it=>match(t,N.kits[it.ki].name))) a.selNoQty.push(`${s.label}: ${t}`); }));
