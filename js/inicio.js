@@ -1,12 +1,4 @@
-/* Herramientas M&E · Novedades de la portada y arranque de la aplicación.
-   Agrega cada mejora nueva al inicio de NOVEDADES (la más reciente primero). */
-const NOVEDADES=[
-  ['Diciembre 2026','Depurador IMS: corregidos los falsos positivos de «Cantidades no válidas (negativas o con decimales)» en la limpieza de kits NFI/WASH cuando el archivo tiene columnas de texto con palabras de kits o celdas vacías/NA.'],
-  ['Diciembre 2026','Depurador IMS: ambos SITREP (clásico y versión K) suman ahora en Salud a los participantes de Actividades comunitarias con Tipo de actividad «Actividades de salud y SMAPS», e incorporan un selector para marcar o desmarcar los socios o equipos implementadores que deben contar antes de procesar y exportar.'],
-  ['Diciembre 2026','Matriz de monitoreo: al cargar archivos IMS de Kits NFI / WASH, cada kit incluye una casilla marcada por defecto (con botones para seleccionar o quitar todos) para excluir ítems antes de procesar y exportar la data.'],
-  ['Diciembre 2026','Depurador IMS: nueva descarga «SITREP versión K» con filtro dinámico de fechas en la parte superior, indicadores de Beneficiarios únicos y Servicios brindados, Tabla de Sexo simplificada (con imputación determinística a Hombre o Mujer cuando falta o difiere), cantidades entregadas de NFI, WASH y kits de dignidad de Protección, cuadro inferior de kits NFI/WASH y pestañas de cálculo ocultas.']
-];
-
+/* Herramientas M&E · Portada y arranque de la aplicación. */
 const HOME_ST={ tl:'activos' };
 
 const PORTADA_ENLACES=[
@@ -201,24 +193,36 @@ function viewPortada(){
 
     <section class="p-kpis" aria-label="Indicadores generales">
       <a class="pk-card" href="/proyectos">
-        <span class="pk-lbl">Proyectos activos</span>
-        <strong class="pk-val">${d.activos.length}</strong>
-        <span class="pk-sub">${d.porFin.length} por finalizar en ≤90 días</span>
+        <span class="pk-ic pk-blue">${icono('proyectos',20)}</span>
+        <div class="pk-body">
+          <strong class="pk-val">${d.activos.length}</strong>
+          <span class="pk-lbl">Proyectos activos</span>
+          <span class="pk-sub">${d.porFin.length} por finalizar en ≤90 días</span>
+        </div>
       </a>
       <a class="pk-card" href="/proyectos">
-        <span class="pk-lbl">Presupuesto vigente</span>
-        <strong class="pk-val pk-val-sm">${esc(ppto)}</strong>
-        <span class="pk-sub">Sobre ${d.activos.length} proyectos activos</span>
+        <span class="pk-ic pk-violet">${icono('matriz',20)}</span>
+        <div class="pk-body">
+          <strong class="pk-val pk-val-sm">${esc(ppto)}</strong>
+          <span class="pk-lbl">Presupuesto vigente</span>
+          <span class="pk-sub">Sobre ${d.activos.length} proyectos activos</span>
+        </div>
       </a>
       <a class="pk-card" href="/tableros">
-        <span class="pk-lbl">Tableros Power BI</span>
-        <strong class="pk-val">${d.tabsAct.length}</strong>
-        <span class="pk-sub">${d.tabsAuto.length} con actualización automática</span>
+        <span class="pk-ic pk-green">${icono('tableros',20)}</span>
+        <div class="pk-body">
+          <strong class="pk-val">${d.tabsAct.length}</strong>
+          <span class="pk-lbl">Tableros Power BI</span>
+          <span class="pk-sub">${d.tabsAuto.length} con actualización automática</span>
+        </div>
       </a>
       <a class="pk-card" href="/formularios">
-        <span class="pk-lbl">Formularios Kobo</span>
-        <strong class="pk-val">${d.forms.length}</strong>
-        <span class="pk-sub">${d.formsReg.length} regulares · ${d.formsEmer.length} emergencia</span>
+        <span class="pk-ic pk-amber">${icono('formularios',20)}</span>
+        <div class="pk-body">
+          <strong class="pk-val">${d.forms.length}</strong>
+          <span class="pk-lbl">Formularios Kobo</span>
+          <span class="pk-sub">${d.formsReg.length} regulares · ${d.formsEmer.length} emergencia</span>
+        </div>
       </a>
     </section>
 

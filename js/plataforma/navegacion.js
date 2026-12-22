@@ -3,16 +3,32 @@ const NAV_KEY='herramientas-me-menu';
 const NAV={ ruta:'inicio', manual:false, gruposCerrados:new Set() };
 
 function navSide(){
-  const item=(id,nombre,ic,extra='')=>`<a class="side-i${NAV.ruta===id?' on':''}" href="/${id}" data-tip="${esc(nombre)}"${NAV.ruta===id?' aria-current="page"':''}>${icono(ic)}<span class="side-t">${esc(nombre)}</span>${extra}</a>`;
-  return `<div class="side-sec">${item('inicio','Inicio','inicio')}</div>
+  const item=(id,nombre,ic,extra='')=>`<a class="side-i${NAV.ruta===id?' on':''}" href="/${id}" data-tip="${esc(nombre)}" data-nav-label="${esc(nombre.toLowerCase())}"${NAV.ruta===id?' aria-current="page"':''}>${icono(ic,18)}<span class="side-t">${esc(nombre)}</span>${extra}</a>`;
+  const mini=navCollapsed();
+  return `<div class="side-brandrow">
+      <a class="side-brand" href="/inicio" aria-label="Herramientas M&amp;E: ir al inicio">
+        <span class="brand-mark" aria-hidden="true">M<span class="bm-e">E</span></span>
+        <div class="side-brand-txt"><strong>Herramientas M&amp;E</strong><small>OIM Venezuela</small></div>
+      </a>
+      <button class="side-collapse" type="button" id="sideTog" aria-label="${mini?'Expandir menú':'Contraer menú'}" title="${mini?'Expandir menú':'Contraer menú'}">${icono(mini?'expandir':'contraer',15)}</button>
+    </div>
+    <label class="side-search" aria-label="Filtrar menú">
+      ${icono('buscar',15)}
+      <input type="search" id="sideSearch" placeholder="Buscar…" autocomplete="off">
+      <kbd class="side-kbd" aria-hidden="true">/</kbd>
+    </label>
+    <div class="side-sec">${item('inicio','Inicio','inicio')}</div>
     ${[...new Set(HERRAMIENTAS.map(h=>h.grupo))].map(g=>{
-      const cerrado=NAV.gruposCerrados.has(g)&&!navCollapsed();
-      return `<div class="side-sec${cerrado?' closed':''}">
-        <button class="side-h side-gh" type="button" data-grupo="${esc(g)}" aria-expanded="${!cerrado}" title="${cerrado?'Expandir':'Contraer'} ${esc(g)}"><span>${esc(g)}</span>${icono('abajo',14)}</button>
+      const cerrado=NAV.gruposCerrados.has(g)&&!mini;
+      return `<div class="side-sec${cerrado?' closed':''}" data-nav-group="${esc(g)}">
+        <button class="side-h side-gh" type="button" data-grupo="${esc(g)}" aria-expanded="${!cerrado}" title="${cerrado?'Expandir':'Contraer'} ${esc(g)}"><span>${esc(g)}</span>${icono('abajo',13)}</button>
         <div class="side-items"${cerrado?' hidden':''}>${HERRAMIENTAS.filter(h=>h.grupo===g).map(h=>item(h.id,h.nombre,h.icono,h.estado==='disponible'?'':'<span class="side-b">Pronto</span>')).join('')}</div>
       </div>`;
     }).join('')}
-    <button class="side-i side-tog" type="button" id="sideTog" aria-label="${navCollapsed()?'Expandir menú':'Contraer menú'}" title="${navCollapsed()?'Expandir menú':'Contraer menú'}">${icono(navCollapsed()?'expandir':'contraer')}<span class="side-t">Contraer menú</span></button>`;
+    <p class="side-empty" id="sideEmpty" hidden>Sin resultados</p>
+    <div class="side-foot">
+      <button class="side-i js-theme-btn" type="button" aria-pressed="false" data-tip="Cambiar tema"><span class="side-th-ic" aria-hidden="true">☾</span><span class="side-t">Modo oscuro</span></button>
+    </div>`;
 }
 
 function estadoChip(e){ return e==='disponible'?'<span class="chip-st ok">Disponible</span>':'<span class="chip-st dev">En desarrollo</span>'; }
@@ -45,12 +61,33 @@ function navApply(){
   document.body.classList.toggle('con-filtros',enFiltros);
   filterDrawer(false);
   side.innerHTML=navSide();
+  if(typeof paintThemeBtn==='function') paintThemeBtn();
   $('#sideTog').onclick=()=>{ NAV.manual=!navCollapsed(); navApply(); };
   side.querySelectorAll('.side-gh').forEach(b=>b.onclick=()=>{
     const g=b.dataset.grupo;
     if(NAV.gruposCerrados.has(g)) NAV.gruposCerrados.delete(g); else NAV.gruposCerrados.add(g);
     navApply();
   });
+  const sInp=$('#sideSearch'), sEmpty=$('#sideEmpty');
+  if(sInp){
+    sInp.addEventListener('input',()=>{
+      const q=sInp.value.trim().toLowerCase();
+      let vis=0;
+      side.querySelectorAll('.side-i[data-nav-label]').forEach(a=>{
+        const ok=!q||a.dataset.navLabel.includes(q);
+        a.hidden=!ok;
+        if(ok) vis++;
+      });
+      side.querySelectorAll('[data-nav-group]').forEach(sec=>{
+        const items=sec.querySelector('.side-items');
+        const has=[...sec.querySelectorAll('.side-i[data-nav-label]')].some(a=>!a.hidden);
+        sec.hidden=Boolean(q)&&!has;
+        if(q&&has&&items) items.hidden=false;
+        else if(!q&&items) items.hidden=NAV.gruposCerrados.has(sec.dataset.navGroup)&&!navCollapsed();
+      });
+      if(sEmpty) sEmpty.hidden=!(q&&vis===0);
+    });
+  }
   side.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{
     navDrawer(false);
     if(a.getAttribute('href')==='/depurador-ims'&&NAV.ruta==='depurador-ims'){
@@ -106,6 +143,10 @@ function navInit(){
       if(document.body.classList.contains('side-open')) navDrawer(false);
       if(document.body.classList.contains('filters-open')) filterDrawer(false);
     }
+    if((e.key==='/'||(e.key.toLowerCase()==='k'&&(e.metaKey||e.ctrlKey)))&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'')){
+      const sInp=$('#sideSearch');
+      if(sInp&&!navCollapsed()){ e.preventDefault(); sInp.focus(); sInp.select(); }
+    }
   });
   document.addEventListener('click',e=>{
     if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey) return;
@@ -128,8 +169,12 @@ function navInit(){
     if(location.pathname!==raw) history.pushState(null,'',raw);
     navRoute();
   });
-  const top=document.querySelector('header.top'), setH=()=>document.documentElement.style.setProperty('--toph',top.offsetHeight+'px');
+  const top=document.querySelector('header.top'), setH=()=>{
+    const h=(top&&getComputedStyle(top).display!=='none')?top.offsetHeight:0;
+    document.documentElement.style.setProperty('--toph',h+'px');
+  };
   setH(); if(window.ResizeObserver) new ResizeObserver(setH).observe(top);
+  window.addEventListener('resize',setH);
   window.addEventListener('resize',()=>{
     const enMovilH=window.innerHeight<=600&&window.innerWidth>window.innerHeight;
     if(window.innerWidth>900&&!enMovilH&&document.body.classList.contains('side-open')) navDrawer(false);

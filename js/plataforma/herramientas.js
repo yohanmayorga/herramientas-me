@@ -19,9 +19,10 @@ const ICONOS={
   candado:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   rayo:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   archivo:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  buscar:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   flecha:'<path d="M5 12h14M13 6l6 6-6 6"/>'
 };
-const icono=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONOS[n]||''}</svg>`;
+const icono=(n,s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONOS[n]||''}</svg>`;
 
 const HERRAMIENTAS=[
   { id:'proyectos', nombre:'Proyectos', icono:'proyectos', estado:'disponible', grupo:'Información',
