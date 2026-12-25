@@ -1,4 +1,4 @@
-/* Herramientas M&E · Sección Formularios Kobo: filtros, tarjetas, lista, enlaces API y verificación en tiempo real */
+/* Herramientas M&E · Sección Formularios Kobo: filtros, KPIs, tabla, tarjetas, enlaces API y verificación en tiempo real */
 const FRM={ q:'', proyecto:'', area:'', tipo:'', api:'', vista:'lista', vistaManual:false };
 const FM_CHECK={};
 let fmCheckingAll=false;
@@ -15,9 +15,10 @@ const FRM_ICON={
   rayo:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   filtro:'<path d="M3 5h18M6 12h12M10 19h4"/>',
   tarjetas:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
-  lista:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'
+  lista:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  limpiar:'<path d="M18 6 6 18M6 6l12 12"/>'
 };
-const fmIco=(n,s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${FRM_ICON[n]||''}</svg>`;
+const fmIco=(n,s=15)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${FRM_ICON[n]||''}</svg>`;
 const fmNorm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const fmTieneApi=f=>Boolean(f.csv||f.xlsx);
 
@@ -38,6 +39,49 @@ function fmFiltrados(){
     if(FRM.api==='sin'&&fmTieneApi(f)) return false;
     return true;
   });
+}
+
+/* ===== KPIs monocromáticos separados ===== */
+function fmResumen(L){
+  const conApi=L.filter(fmTieneApi).length;
+  const reg=L.filter(f=>f.tipo==='Regular').length;
+  const em=L.filter(f=>f.tipo==='Emergencia').length;
+  const areas=new Set(L.map(f=>f.area).filter(Boolean)).size;
+  const proys=new Set(L.map(f=>f.proyecto).filter(Boolean)).size;
+  return `<div class="pr-kpis">
+    <div class="pr-kpi">
+      <div class="pr-kpi-top">
+        <span class="pr-kpi-ic">${fmIco('form',17)}</span>
+        <span class="pr-kpi-lbl">Formularios</span>
+      </div>
+      <b class="pr-kpi-val">${L.length}</b>
+      <small class="pr-kpi-sub">${em} emergencia · ${reg} regular</small>
+    </div>
+    <div class="pr-kpi">
+      <div class="pr-kpi-top">
+        <span class="pr-kpi-ic">${fmIco('rayo',17)}</span>
+        <span class="pr-kpi-lbl">Con API</span>
+      </div>
+      <b class="pr-kpi-val">${conApi}</b>
+      <small class="pr-kpi-sub">${L.length-conApi} sin enlace API</small>
+    </div>
+    <div class="pr-kpi">
+      <div class="pr-kpi-top">
+        <span class="pr-kpi-ic">${fmIco('area',17)}</span>
+        <span class="pr-kpi-lbl">Áreas</span>
+      </div>
+      <b class="pr-kpi-val">${areas}</b>
+      <small class="pr-kpi-sub">Áreas temáticas</small>
+    </div>
+    <div class="pr-kpi">
+      <div class="pr-kpi-top">
+        <span class="pr-kpi-ic">${fmIco('proyecto',17)}</span>
+        <span class="pr-kpi-lbl">Proyectos</span>
+      </div>
+      <b class="pr-kpi-val">${proys}</b>
+      <small class="pr-kpi-sub">Con formulario registrado</small>
+    </div>
+  </div>`;
 }
 
 function fmEstadoApiHtml(f){
@@ -62,29 +106,30 @@ function fmApiAccionesHtml(f){
     ${f.csv?`<button class="pj-link" type="button" data-copy="${esc(f.csv)}" data-fmt="API CSV" title="Copiar enlace API CSV para Power BI / Power Query">${fmIco('copiar',14)}<span>CSV</span></button>`:''}`;
 }
 
-function fmCard(f){
+function fmCard(f,i=0){
   const pTxt=f.proyecto||'Sin proyecto asignado';
   const aTxt=f.area||'Sin área especificada';
-  return `<article class="pj-card t-${f.tipo==='Emergencia'?'em':'re'}">
-    <div class="pj-top">
-      <span class="pj-tipo">${esc(f.proyecto?`${f.proyecto} · ${f.tipo}`:f.tipo)}</span>
+  const tipoCls=f.tipo==='Emergencia'?'em':'re';
+  return `<article class="pr-card t-${tipoCls}" style="--stagger:${Math.min(i,12)}">
+    <div class="pr-card-top">
+      <span class="pr-tag ${tipoCls}">${esc(f.proyecto?`${f.proyecto} · ${f.tipo}`:f.tipo)}</span>
       ${fmEstadoApiHtml(f)}
     </div>
-    <h3>${esc(f.formulario)}</h3>
+    <h3 class="pr-name">${esc(f.formulario)}</h3>
     ${f.url
-      ?`<div class="tb-sub">${fmIco('enlace',14)}<a class="fm-url" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.url)}</a></div>`
+      ?`<div class="tb-sub">${fmIco('enlace',13)}<a class="fm-url" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.url)}</a></div>`
       :`<div class="tb-sub muted">Sin enlace de recolección registrado</div>`}
-    <div class="tb-meta" style="margin-top:14px">
+    <div class="tb-meta" style="margin-top:6px">
       <div class="tb-mitem">
-        <span>${fmIco('proyecto',13)} Proyecto</span>
+        <span>${fmIco('proyecto',12)} Proyecto</span>
         <b title="${esc(pTxt)}">${esc(f.proyecto||'—')}</b>
       </div>
       <div class="tb-mitem">
-        <span>${fmIco('area',13)} Área</span>
+        <span>${fmIco('area',12)} Área</span>
         <b title="${esc(aTxt)}">${esc(f.area||'—')}</b>
       </div>
     </div>
-    <div class="pj-tlinks" style="margin-top:auto">
+    <div class="pj-tlinks" style="margin-top:auto;flex-wrap:wrap">
       ${f.url?fmFormAccionesHtml(f):''}
       ${fmTieneApi(f)?fmApiAccionesHtml(f):''}
     </div>
@@ -122,50 +167,56 @@ function fmActiveCount(){
 
 function viewFormulariosFiltros(){
   const opt=(v,l,cur)=>`<option value="${esc(v)}"${cur===v?' selected':''}>${esc(l)}</option>`;
-  const seg=(k,vals)=>`<div class="pj-seg" role="group">${vals.map(([v,l,ic])=>`<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${FRM[k]===v}">${ic?fmIco(ic,15):''}<span>${l}</span></button>`).join('')}</div>`;
+  const seg=(k,vals)=>`<div class="pr-seg" role="group">${vals.map(([v,l])=>`<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${FRM[k]===v}">${l}</button>`).join('')}</div>`;
   const proys=[...new Set(FORMULARIOS.map(f=>f.proyecto).filter(Boolean))];
   const tieneSinProy=FORMULARIOS.some(f=>!f.proyecto);
   const areas=[...new Set(FORMULARIOS.map(f=>f.area).filter(Boolean))];
   const tieneSinArea=FORMULARIOS.some(f=>!f.area);
   const n=fmActiveCount();
-  return `<div class="sf-wrap pj fm" role="search">
-    <div class="side-h sf-head"><span>Filtros</span><button class="btn sm sf-close" type="button" data-fclose aria-label="Cerrar filtros">✕</button></div>
-    <div class="sf-body">
-      <label class="pj-search">${fmIco('buscar',18)}<input class="in" id="fmQ" type="search" placeholder="Buscar por formulario, proyecto o URL" value="${esc(FRM.q)}" aria-label="Buscar formularios"></label>
-      <label class="pj-fg"><span class="pj-fl">Proyecto</span><select class="in" id="fmProyecto">${opt('','Todos',FRM.proyecto)}${proys.map(p=>opt(p,p,FRM.proyecto)).join('')}${tieneSinProy?opt('__sin__','Sin proyecto asignado',FRM.proyecto):''}</select></label>
-      <label class="pj-fg"><span class="pj-fl">Área</span><select class="in" id="fmArea">${opt('','Todas',FRM.area)}${areas.map(a=>opt(a,a,FRM.area)).join('')}${tieneSinArea?opt('__sin__','Sin área especificada',FRM.area):''}</select></label>
-      <div class="pj-fg"><span class="pj-fl">Tipo</span>${seg('tipo',[['','Todos'],['Regular','Regular'],['Emergencia','Emergencia']])}</div>
-      <div class="pj-fg"><span class="pj-fl">Enlace API</span>${seg('api',[['','Todos'],['con','Con API'],['sin','Sin API']])}</div>
-      <div class="pj-fg"><span class="pj-fl">Vista</span>${seg('vista',[['lista','Lista','lista'],['tarjetas','Tarjetas','tarjetas']])}</div>
+  return `<div class="pr-bar" role="search">
+    <div class="pr-bar-head">
+      <span class="pr-bar-title">${fmIco('filtro',14)}<span>Panel de filtros</span></span>
+      <button class="pr-clear${n?' is-on':''}" type="button" id="fmClear" title="Borrar filtros">${fmIco('limpiar',13)}<span>Limpiar${n?` (${n})`:''}</span></button>
     </div>
-    <div class="sf-foot">
-      <button class="btn sm pj-clear" type="button" id="fmClear"${n?'':' hidden'}>Limpiar filtros</button>
-      <button class="btn sm primary sf-done" type="button" data-fclose>Ver resultados</button>
+    <div class="pr-bar-row">
+      <label class="pr-search">
+        ${fmIco('buscar',16)}
+        <input id="fmQ" type="search" placeholder="Buscar formulario, proyecto o URL…" value="${esc(FRM.q)}" aria-label="Buscar formularios">
+      </label>
+      <div class="pr-bar-group">
+        ${seg('tipo',[['','Todos'],['Regular','Regular'],['Emergencia','Emergencia']])}
+        ${seg('api',[['','Todos'],['con','Con API'],['sin','Sin API']])}
+        <select class="pr-sel" id="fmProyecto" aria-label="Filtrar por proyecto">${opt('','Proyecto: Todos',FRM.proyecto)}${proys.map(p=>opt(p,p,FRM.proyecto)).join('')}${tieneSinProy?opt('__sin__','Sin proyecto asignado',FRM.proyecto):''}</select>
+        <select class="pr-sel" id="fmArea" aria-label="Filtrar por área">${opt('','Área: Todas',FRM.area)}${areas.map(a=>opt(a,a,FRM.area)).join('')}${tieneSinArea?opt('__sin__','Sin área especificada',FRM.area):''}</select>
+      </div>
     </div>
   </div>`;
 }
 
 function viewFormularios(){
-  const n=fmActiveCount();
-  const open=document.body.classList.contains('filters-open');
-  return `<div class="portal pj tb fm">
-    <section class="p-hero pj-hero">
-      <div>
+  const vbtn=(v,l,ic)=>`<button type="button" data-k="vista" data-v="${v}" aria-pressed="${FRM.vista===v}" title="${l}">${fmIco(ic,15)}<span>${l}</span></button>`;
+  return `<div class="portal pj pr-page tb fm">
+    <div class="pr-head">
+      <div class="pr-head-left">
         <h1>Formularios Kobo</h1>
-        <p>Catálogo unificado de formularios en KoboToolbox: acceso al formulario de recolección, enlaces de exportación API (CSV y XLSX) y verificación de disponibilidad.</p>
+        <span class="pr-count-pill" id="fmCountPill"></span>
       </div>
-      <div class="pj-hero-side">
-        <div class="pj-today">${fmIco('form',15)} KoboToolbox · Formularios y API</div>
-        <button class="btn sm" type="button" id="fmCheckAll"${fmCheckingAll?' disabled':''}>${fmIco('rayo',15)}<span>${fmCheckingAll?'Verificando…':'Verificar APIs'}</span></button>
-        <button class="btn pj-fbtn" type="button" data-fopen aria-expanded="${open}" aria-controls="sideFilters">${fmIco('filtro',16)}<span>Filtros</span><span class="fcount" id="fmFCount"${n?'':' hidden'}>${n}</span></button>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button class="btn sm" type="button" id="fmCheckAll"${fmCheckingAll?' disabled':''}>${fmIco('rayo',14)}<span>${fmCheckingAll?'Verificando…':'Verificar APIs'}</span></button>
+        <div class="pr-vswitch" role="group" aria-label="Cambiar vista">
+          ${vbtn('lista','Lista','lista')}
+          ${vbtn('tarjetas','Tarjetas','tarjetas')}
+        </div>
       </div>
-    </section>
+    </div>
+    <div id="fmFilters"></div>
+    <div id="fmKpisOut"></div>
     <div id="fmOut"></div>
   </div>`;
 }
 
 function fmSyncVistaBtns(){
-  document.querySelectorAll('.fm .pj-seg button[data-k="vista"]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===FRM.vista));
+  document.querySelectorAll('.fm .pr-vswitch button[data-k="vista"]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===FRM.vista));
 }
 
 function fmCopyUrl(url,fmt){
@@ -276,50 +327,52 @@ function fmPaint(){
   const L=fmFiltrados(), out=$('#fmOut');
   if(!out) return;
   if(!FRM.vistaManual) FRM.vista=(window.innerWidth<=960||(window.innerHeight<=600&&window.innerWidth>window.innerHeight))?'tarjetas':'lista';
+  const kpiOut=$('#fmKpisOut');
+  if(kpiOut) kpiOut.innerHTML=fmResumen(L);
+  const pill=$('#fmCountPill');
+  if(pill) pill.textContent=`${L.length} ${L.length===1?'formulario':'formularios'}`;
   if(!L.length){
     out.innerHTML='<div class="p-box pj-empty">No hay formularios que coincidan con los filtros seleccionados.</div>';
   } else {
-    out.innerHTML=FRM.vista==='lista'?fmTabla(L):`<div class="pj-grid">${L.map(fmCard).join('')}</div>`;
+    out.innerHTML=FRM.vista==='lista'?fmTabla(L):`<div class="pr-grid">${L.map((f,i)=>fmCard(f,i)).join('')}</div>`;
     if(!FRM.vistaManual&&FRM.vista==='lista'){
       const wrap=out.querySelector('.pj-tbl-wrap');
       if(wrap&&wrap.scrollWidth>wrap.clientWidth+2){
         FRM.vista='tarjetas';
-        out.innerHTML=`<div class="pj-grid">${L.map(fmCard).join('')}</div>`;
+        out.innerHTML=`<div class="pr-grid">${L.map((f,i)=>fmCard(f,i)).join('')}</div>`;
       }
     }
   }
   fmSyncVistaBtns();
   const n=fmActiveCount();
-  const cl=$('#fmClear'); if(cl) cl.hidden=!n;
-  const fc=$('#fmFCount'); if(fc){ fc.textContent=n; fc.hidden=!n; }
+  const cl=$('#fmClear'); if(cl){ cl.classList.toggle('is-on',n>0); const sp=cl.querySelector('span'); if(sp) sp.textContent=n?`Limpiar (${n})`:'Limpiar'; }
   out.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>fmCopyUrl(b.dataset.copy,b.dataset.fmt));
   out.querySelectorAll('[data-check]').forEach(b=>b.onclick=()=>fmProbarUno(Number(b.dataset.check)));
 }
 
 let fmResizeObs=null;
 function bindFormularios(){
-  const sf=$('#sideFilters');
+  const sf=$('#fmFilters');
   if(sf) sf.innerHTML=viewFormulariosFiltros();
-  document.querySelectorAll('[data-fopen]').forEach(b=>b.onclick=()=>filterDrawer(!document.body.classList.contains('filters-open')));
-  document.querySelectorAll('[data-fclose]').forEach(b=>b.onclick=()=>filterDrawer(false));
   const chkAll=$('#fmCheckAll');
   if(chkAll) chkAll.onclick=()=>fmProbarTodos();
-  $('#fmQ').addEventListener('input',e=>{ FRM.q=e.target.value; fmPaint(); });
-  document.querySelectorAll('.fm .pj-seg button').forEach(b=>b.onclick=()=>{
+  const qEl=$('#fmQ');
+  if(qEl) qEl.addEventListener('input',e=>{ FRM.q=e.target.value; fmPaint(); });
+  document.querySelectorAll('.fm .pr-seg button, .fm .pr-vswitch button').forEach(b=>b.onclick=()=>{
     if(b.dataset.k==='vista') FRM.vistaManual=true;
     FRM[b.dataset.k]=b.dataset.v;
-    document.querySelectorAll(`.fm .pj-seg button[data-k="${b.dataset.k}"]`).forEach(x=>x.setAttribute('aria-pressed',x===b));
+    document.querySelectorAll(`.fm button[data-k="${b.dataset.k}"]`).forEach(x=>x.setAttribute('aria-pressed',x===b));
     fmPaint();
   });
-  $('#fmProyecto').onchange=e=>{ FRM.proyecto=e.target.value; fmPaint(); };
-  $('#fmArea').onchange=e=>{ FRM.area=e.target.value; fmPaint(); };
-  $('#fmClear').onclick=()=>{
+  const pEl=$('#fmProyecto'); if(pEl) pEl.onchange=e=>{ FRM.proyecto=e.target.value; fmPaint(); };
+  const aEl=$('#fmArea'); if(aEl) aEl.onchange=e=>{ FRM.area=e.target.value; fmPaint(); };
+  const cEl=$('#fmClear'); if(cEl) cEl.onclick=()=>{
     Object.assign(FRM,{q:'',proyecto:'',area:'',tipo:'',api:'',vistaManual:false});
     $('#home').innerHTML=viewFormularios();
     bindFormularios();
   };
   if(fmResizeObs) fmResizeObs.disconnect();
-  if(window.ResizeObserver){
+  if(window.ResizeObserver&&$('#fmOut')){
     let lastW=0;
     fmResizeObs=new ResizeObserver(entries=>{
       const w=Math.round(entries[0]?.contentRect?.width||0);

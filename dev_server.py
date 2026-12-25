@@ -9,12 +9,14 @@ Uso:
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 import json
+import os
 import re
+import sys
 import time
 import urllib.error
 import urllib.request
 
-PORT = 5500
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 5500
 ALLOWED_ORIGIN = "https://kf.kobo.iom.int"
 ALLOWED_PATH_RE = re.compile(r"^/api/v2/assets/[^/]+/export-settings/[^/]+/data\.(csv|xlsx)$", re.I)
 TIMEOUT_SEC = 20
@@ -26,13 +28,20 @@ class DevHandler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/check":
             self.handle_api_check(parsed)
             return
+        # Fallback SPA: si la ruta no es un archivo real (ej. /inicio, /proyectos), servir index.html
+        fs_path = self.translate_path(parsed.path)
+        if not os.path.exists(fs_path) and "." not in os.path.basename(parsed.path):
+            self.path = "/index.html"
         super().do_GET()
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
 
     def send_json(self, payload, status=200):
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)

@@ -343,17 +343,21 @@ function nfiViewVerify(){
   <p class="lead">Cada entrega se vincula con su familia por el Código de caso; los beneficiarios son todos los integrantes registrados en el Registro de Familias. Las cantidades de kits se toman de las columnas «Cantidad …»; el proyecto de cada kit sale de las columnas «Seleccione los kits … ${esc(N.cfg.sel.map(x=>x.proj).filter((v,i,a)=>a.indexOf(v)===i).join(' / '))}» o, si están vacías, del nombre del kit${N.cfg.projCol?' y, en último caso, de la columna «Proyecto»':''}.${N.services.length?' Los servicios (baños, duchas, lavandería, agua potable) se procesan aparte porque no son kits.':''}</p>
   ${N.fatal.length?`<div class="note bad">Faltan columnas necesarias: ${esc(N.fatal.join(', '))}.</div>`:''}
   ${regBox}${body}
-  <h2>Columnas utilizadas</h2>
+  ${N.fatal.length?`<h2>Columnas faltantes</h2>
   <div class="scroll"><table class="ledger"><thead><tr><th>Campo</th><th>Columna</th><th>Estado</th></tr></thead><tbody>${ledger}</tbody></table></div>
-  <p class="muted" style="font-size:13px;margin:8px 0 0">* Obligatorias. No se usan ${esc(N.cfg.ignored)}.</p>
+  <p class="muted" style="font-size:13px;margin:8px 0 0">* Obligatorias. No se usan ${esc(N.cfg.ignored)}.</p>`:''}
   <div class="actions"><button class="btn" type="button" id="back">Cargar otro archivo</button><button class="btn primary" type="button" id="next" ${N.fatal.length||!R||!N.rows?'disabled':''}>Continuar</button></div>`;
 }
 function kcatPanel(attr,F){ return `<div class="panel"><p class="muted" style="margin:0 0 6px;font-size:14px">Categorías de kit a incluir</p>${KIT_CATS.map(c=>`<label class="check"><input type="checkbox" data-${attr}="${c}" ${F.kcat.has(c)?'checked':''}> <span class="kitchip kitcat-${c.toLowerCase()}">${c}</span></label>`).join('')}</div>`; }
-function nfiSumRows(rows){ return nfiSummary(rows).map(([d,n])=>`<tr><td style="white-space:normal">${esc(d)}</td><td class="num"><span class="status ${n?(d.startsWith('Posibles')||d.startsWith('Kits entregados sin proyecto')||d.startsWith('Entrega sin estado')?'warn':'bad'):'ok'}">${fmt(n)}</span></td></tr>`).join(''); }
+function nfiSumRows(rows){
+  const list=nfiSummary(rows).filter(([,n])=>n>0);
+  if(!list.length) return '<tr><td colspan="2" class="muted">Sin incidencias encontradas.</td></tr>';
+  return list.map(([d,n])=>`<tr><td style="white-space:normal">${esc(d)}</td><td class="num"><span class="status ${d.startsWith('Posibles')||d.startsWith('Kits entregados sin proyecto')||d.startsWith('Entrega sin estado')?'warn':'bad'}">${fmt(n)}</span></td></tr>`).join('');
+}
 function nfiViewReview(){
   const N=S.nfi, F=N.filters, T=nfiTables(), C2=T.ent.cols;
   return `<h1>Datos a procesar</h1>
-  <p class="lead">El periodo, los criterios y las categorías de kit se aplican a la limpieza de datos y a la tabla para Power BI.</p>
+  <p class="lead">El periodo, los criterios y las categorías de kit se aplican a la limpieza de datos y a las salidas.</p>
   <h2 style="margin-top:0">Incidencias encontradas <span class="muted" style="font-weight:400;font-size:14px">(entregas)</span></h2>
   <div class="scroll"><table><thead><tr><th>Descripción</th><th class="num">Cantidad</th></tr></thead><tbody id="nSum">${nfiSumRows(nfiCleanRows())}</tbody></table></div>
   <div class="grid2" style="margin-top:8px">
@@ -361,8 +365,6 @@ function nfiViewReview(){
       <h2>Categoría de kit</h2>${kcatPanel('nkc',F)}</div>
     <div><h2>Criterios</h2>${NFI_FCATS.map(([k,l])=>catBlock('n',k,l,N.rows,F.cats[k],'entregas')).join('')}</div>
   </div>
-  <h2>Vista previa: entregas <span class="muted" style="font-weight:400;font-size:14px">(<span id="nN">${fmt(T.rows.length)}</span> entregas; primeras 50)</span></h2>
-  <div class="scroll" style="max-height:420px"><table><thead><tr>${C2.map(c=>`<th>${esc(c.h)}</th>`).join('')}</tr></thead><tbody>${T.ent.data.slice(0,50).map(r=>`<tr>${r.map(v=>`<td class="${typeof v==='number'?'num':''}">${esc(v??'')}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${C2.length}" class="muted">Ninguna entrega cumple los filtros.</td></tr>`}</tbody></table></div>
   <div class="actions"><button class="btn" type="button" id="back">Volver</button><button class="btn primary" type="button" id="next">Continuar a exportar</button></div>`;
 }
 function nfiViewExport(){
@@ -372,7 +374,6 @@ function nfiViewExport(){
   <p class="lead">${fmt(T.rows.length)} entregas · ${fmt(T.kit.data.reduce((s,r)=>s+r[7],0))} kits (${esc(KIT_CATS.filter(c=>N.filters.kcat.has(c)).join(', '))}) · ${fmt(T.ben.data.length)} filas de beneficiarios.</p>
   <div class="exports">
     <div class="exp"><h3>Limpieza de datos</h3><p>Un Excel con el resumen y el detalle de incidencias: duplicados, socios no válidos, familias que no están en el Registro, fechas, entregas sin kits, cantidades no válidas, kits seleccionados sin cantidad, kits sin proyecto y entregas sin ubicación. No modifica el archivo original.</p><button class="btn primary" type="button" id="exErr">Descargar reporte</button></div>
-    <div class="exp"><h3>Tabla para Power BI</h3><p>Un Excel con tres tablas relacionadas por el Código de la entrega: <b>Entregas</b> (una fila por entrega, con totales por categoría), <b>Kits entregados</b> (una fila por kit, con categoría NFI/WASH/Otro, proyecto y cantidad) y <b>Beneficiarios</b> (una fila por integrante de la familia, con sexo, edad, parentesco, discapacidad y embarazo o lactancia).</p><button class="btn primary" type="button" id="exPbi" ${T.rows.length?'':'disabled'}>Descargar Excel</button></div>
     ${N.cfg.id==='nfi'?`<div class="exp"><h3>Matriz de monitoreo</h3><p>Un Excel con el formato de la Matriz de monitoreo: desagregado por proyecto, socio válido (omitiendo socios errados), comunidad/parroquia/municipio, sector (NFI o WASH), recurrentes (SI/NO), población indígena, discapacidad, embarazadas/lactantes, edad y sexo, y total de kits.</p><button class="btn primary" type="button" id="exMat" ${T.rows.length?'':'disabled'}>Descargar Excel</button></div>`:''}
     <div class="exp"><h3>Construir informe</h3><p>Un PDF con el análisis de las entregas: kits NFI y WASH por separado, kits por proyecto, familias y personas beneficiarias, perfil por sexo y edad, lugares, socios y calidad de los datos.</p><button class="btn primary" type="button" id="exRep">Construir informe</button></div>
     <div class="exp"><h3>Tablero interactivo</h3><p>Un tablero con filtros de periodo, estado, municipio, parroquia y socio: resultados por formulario, desagregación por edad y sexo, población clave, histórico, ubicaciones y socios. Se puede exportar en PDF con los filtros aplicados.</p><button class="btn primary" type="button" data-opendash>Abrir tablero</button></div>
@@ -524,7 +525,7 @@ function nfiBind(){
     on('#back','click',restart); on('#next','click',()=>{ S.step=3; render(); });
   }
   if(S.step===3){
-    const F=N.filters, upd=()=>{ const rows=nfiRows(); $('#nN').textContent=fmt(rows.length); $('#nSum').innerHTML=nfiSumRows(nfiCleanRows()); };
+    const F=N.filters, upd=()=>{ const rows=nfiRows(), el=$('#nN'); if(el) el.textContent=fmt(rows.length); $('#nSum').innerHTML=nfiSumRows(nfiCleanRows()); };
     bindPeriod('n',F,N.rows.map(a=>a.fecha),'nrange',upd); bindCats('n',F.cats,upd);
     document.querySelectorAll('[data-nkc]').forEach(b=>b.onchange=()=>{ if(b.checked) F.kcat.add(b.dataset.nkc); else F.kcat.delete(b.dataset.nkc); upd(); });
     on('#back','click',()=>{ S.step=2; render(); }); on('#next','click',()=>{ S.step=4; render(); });

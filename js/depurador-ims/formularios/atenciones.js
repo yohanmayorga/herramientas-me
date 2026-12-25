@@ -297,25 +297,27 @@ function salViewVerify(){
     <p class="muted" style="margin:0 0 8px;font-size:14px">Marca los socios autorizados para este tipo de atención. Las atenciones de socios no marcados se reportan en la limpieza de datos, pero se incluyen igual en Power BI y en el informe.</p>
     <div class="row" style="margin:0 0 6px"><button class="btn sm" type="button" id="validAll">Seleccionar todos</button><button class="btn sm" type="button" id="validNone">Quitar todos</button></div>
     ${A.socioList.map(([x,n])=>`<label class="check"><input type="checkbox" data-valid="${esc(fold(x))}" ${A.valid.has(fold(x))?'checked':''}> ${esc(x)} <span class="muted">(${fmt(n)} atenciones)</span></label>`).join('')}</div>`:''}
-  <h2>Columnas utilizadas</h2>
+  ${A.fatal.length?`<h2>Columnas faltantes</h2>
   <div class="scroll"><table class="ledger"><thead><tr><th>Campo</th><th>Columna</th><th>Estado</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="muted" style="font-size:13px;margin:8px 0 0">* Obligatorias. Las columnas adicionales del Excel se ignoran.</p>
+  <p class="muted" style="font-size:13px;margin:8px 0 0">* Obligatorias. Las columnas adicionales del Excel se ignoran.</p>`:''}
   <div class="actions"><button class="btn" type="button" id="back">Cargar otro archivo</button><button class="btn primary" type="button" id="next" ${A.fatal.length||!R||!A.rows?'disabled':''}>Continuar</button></div>`;
 }
-function salSumRows(sum){ return sum.map(([d,n])=>`<tr><td style="white-space:normal">${esc(d)}</td><td class="num"><span class="status ${n?(d.startsWith('Atenciones posiblemente')?'warn':'bad'):'ok'}">${fmt(n)}</span></td></tr>`).join(''); }
+function salSumRows(sum){
+  const list=sum.filter(([,n])=>n>0);
+  if(!list.length) return '<tr><td colspan="2" class="muted">Sin incidencias encontradas.</td></tr>';
+  return list.map(([d,n])=>`<tr><td style="white-space:normal">${esc(d)}</td><td class="num"><span class="status ${d.startsWith('Atenciones posiblemente')?'warn':'bad'}">${fmt(n)}</span></td></tr>`).join('');
+}
 function salViewReview(){
   const A=S.sal, F=A.filters, {cols,data}=salPbiTable();
   const prev=data.slice(0,50).map(r=>`<tr>${cols.map((c,i)=>`<td class="${typeof r[i]==='number'?'num':''}">${esc(r[i]??'')}</td>`).join('')}</tr>`).join('');
   return `<h1>Datos a procesar</h1>
-  <p class="lead">El periodo y los criterios se aplican a la limpieza de datos y a la tabla para Power BI. Los duplicados se buscan en todo el archivo y se listan los que tienen atenciones dentro del periodo.</p>
+  <p class="lead">El periodo y los criterios se aplican a la limpieza de datos y a las salidas. Los duplicados se buscan en todo el archivo y se listan los que tienen atenciones dentro del periodo.</p>
   <h2 style="margin-top:0">Incidencias encontradas</h2>
   <div class="scroll"><table><thead><tr><th>Descripción</th><th class="num">Cantidad</th></tr></thead><tbody id="salSum">${salSumRows(salSummary())}</tbody></table></div>
   <div class="grid2" style="margin-top:8px">
     <div><h2>Periodo de atención</h2><div class="panel">${periodPanel('s',A.minDate,A.maxDate,F,A.rows.map(a=>a.fecha),'srange','Según la Fecha de asistencia.')}</div></div>
     <div><h2>Criterios</h2>${A.cfg.cats.map(([k,l])=>catBlock('s',k,l,A.rows,F.cats[k],'atenciones')).join('')}</div>
   </div>
-  <h2>Vista previa de la tabla para Power BI <span class="muted" style="font-weight:400;font-size:14px">(<span id="sN">${fmt(data.length)}</span> filas; primeras 50)</span></h2>
-  <div class="scroll" style="max-height:420px"><table><thead><tr>${cols.map(c=>`<th>${esc(c.h)}</th>`).join('')}</tr></thead><tbody>${prev||`<tr><td colspan="${cols.length}" class="muted">Ninguna atención cumple los filtros.</td></tr>`}</tbody></table></div>
   <div class="actions"><button class="btn" type="button" id="back">Volver</button><button class="btn primary" type="button" id="next">Continuar a exportar</button></div>`;
 }
 function salViewExport(){
@@ -325,7 +327,6 @@ function salViewExport(){
   <p class="lead">${fmt(n)} atenciones${F.from?` entre el ${esc(dmy(F.from))} y el ${esc(dmy(F.to))}`:''}.</p>
   <div class="exports">
     <div class="exp"><h3>Limpieza de datos</h3><p>Un Excel con el resumen y una pestaña por tipo de incidencia: ${esc(S.sal.cfg.errDesc)}. No modifica el archivo original.</p><button class="btn primary" type="button" id="exErr">Descargar reporte</button></div>
-    <div class="exp"><h3>Tabla para Power BI</h3><p>${esc(S.sal.cfg.pbiDesc)}</p><div class="row"><button class="btn primary" type="button" id="exPbi" ${n?'':'disabled'}>Descargar Excel</button><button class="btn" type="button" id="exCsv" ${n?'':'disabled'}>Descargar CSV</button></div></div>
     <div class="exp"><h3>Construir informe</h3><p>Un PDF de una página con el análisis de las atenciones: ${esc(S.sal.cfg.repDesc)}. Tiene sus propios criterios.</p><button class="btn primary" type="button" id="exRep">Construir informe</button></div>
     <div class="exp"><h3>Tablero interactivo</h3><p>Un tablero con filtros de periodo, estado, municipio, parroquia y socio: resultados por formulario, desagregación por edad y sexo, población clave, histórico, ubicaciones y socios. Se puede exportar en PDF con los filtros aplicados.</p><button class="btn primary" type="button" data-opendash>Abrir tablero</button></div>
   </div>
@@ -522,7 +523,7 @@ function salBind(){
       S.step=3; render(); });
   }
   if(S.step===3){
-    const F=S.sal.filters, upd=()=>{ $('#sN').textContent=fmt(salPbiTable().data.length); $('#salSum').innerHTML=salSumRows(salSummary()); };
+    const F=S.sal.filters, upd=()=>{ const el=$('#sN'); if(el) el.textContent=fmt(salPbiTable().data.length); $('#salSum').innerHTML=salSumRows(salSummary()); };
     bindPeriod('s',F,S.sal.rows.map(a=>a.fecha),'srange',upd); bindCats('s',F.cats,upd);
     on('#back','click',()=>{ S.step=2; render(); }); on('#next','click',()=>{ S.step=4; render(); });
   }

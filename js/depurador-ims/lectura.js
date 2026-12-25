@@ -27,7 +27,7 @@ async function readFile(file){
   const emptyCols=headers.filter(hd=>rows.every(r=>r[hd]==null||String(r[hd]).trim()===''));
   return {name:file.name,sheet:sheetName,sheets:wb.SheetNames.length,headerRow:h+1,headers,rows,emptyCols};
 }
-const FORM_TYPES=[['registro','Registro de Familias'],['salud','Atenciones en salud'],['mental','Atenciones en salud mental'],['proteccion','Atenciones en protección'],['psicosocial','Atenciones psicosociales (Protección)'],['comunitarias','Actividades comunitarias'],['nfi','Entrega de kits NFI'],['wash','Entrega de kits y servicios WASH'],['generic','Otro formulario (modo genérico)']];
+const FORM_TYPES=[['registro','Registro de Familias'],['salud','Atenciones en salud'],['mental','Atenciones en salud mental'],['proteccion','Orientación de protección'],['psicosocial','Atenciones psicosociales (Protección)'],['comunitarias','Actividades comunitarias'],['nfi','Entrega de kits NFI'],['wash','Entrega de kits y servicios WASH'],['generic','Otro formulario (modo genérico)']];
 const NEEDS_REG=new Set(['salud','mental','proteccion','psicosocial','nfi','wash']);
 function detectForm(wb){
   try{ if(comDetect(wb)) return 'comunitarias'; const k=kitsSheet(wb); if(k) return k.cfg.id; if(famDetect(wb)) return 'registro'; const a=attSheet(wb); if(a) return a.cfg.id; }catch(e){ console.error(e); }
@@ -37,11 +37,35 @@ async function handleFiles(list){
   const files=[...list].filter(f=>/\.(xlsx|xls|xlsm|csv)$/i.test(f.name));
   if(!files.length){ toast('Selecciona archivos .xlsx, .xls o .csv descargados del IMS.'); return; }
   busy(true); await nextFrame();
-  const pend=[];
-  for(const f of files){ try{ const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}); const det=detectForm(wb); pend.push({f,wb,det,type:det}); }catch(e){ console.error(e); toast(`No se pudo leer ${f.name}.`); } }
+  const pend=Array.isArray(S.pending)?[...S.pending]:[];
+  for(const f of files){
+    try{
+      const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+      const det=detectForm(wb);
+      const item={f,wb,det,type:det};
+      const sameIdx=det==='registro'?pend.findIndex(x=>x.type==='registro'):pend.findIndex(x=>x.f.name===f.name);
+      if(sameIdx>=0){
+        if(det==='registro') toast(`Se reemplazó el Registro de Familias por ${f.name}.`);
+        pend[sameIdx]=item;
+      } else {
+        pend.push(item);
+      }
+    }catch(e){ console.error(e); toast(`No se pudo leer ${f.name}.`); }
+  }
   busy(false);
   if(!pend.length) return;
-  S.pending=pend; S.loadMode='single'; S.step=1; render();
+  S.pending=pend; S.loadMode=null; S.step=1; render();
+}
+async function processPendingAsMulti(){
+  const P=S.pending||[];
+  const reg=P.find(x=>x.type==='registro');
+  const others=P.filter(x=>x.type!=='registro'&&x.type!=='generic');
+  if(!reg||!others.length){ toast('Agrega el Registro de Familias y al menos un formulario.'); return; }
+  S.mmLoad=[
+    {type:'registro',f:reg.f,wb:reg.wb,det:reg.det,fixed:true},
+    ...others.map(x=>({type:x.type,f:x.f,wb:x.wb,det:x.det}))
+  ];
+  await mmProcess();
 }
 async function processPending(){
   const P=S.pending; if(!P||!P.length) return;
@@ -49,11 +73,10 @@ async function processPending(){
   try{
     const regs=P.filter(x=>x.type==='registro'), others=P.filter(x=>x.type!=='registro');
     for(const r of regs){ if(!famDetect(r.wb)){ toast(`${r.f.name} no tiene las pestañas vzl_cases y beneficiaries_vzl de un Registro de Familias.`); return; } }
-    if(regs.length){ const D=famLoad(regs[0].wb,regs[0].f.name); if(D.fatal.length&&!others.length){ S.fam=D; S.mode=MODULES[0]; S.pending=null; S.step=2; return; } if(!D.fatal.length) S.registro=D; else toast('El Registro de Familias no tiene todas las columnas necesarias.');
-      if(!others.length){ S.fam=D; S.mode=MODULES[0]; S.pending=null; S.step=2; return; } }
+    if(regs.length){ const D=famLoad(regs[0].wb,regs[0].f.name); if(D.fatal.length&&!others.length){ S.fam=D; S.mode=MODULES[0]; S.step=2; return; } if(!D.fatal.length) S.registro=D; else toast('El Registro de Familias no tiene todas las columnas necesarias.');
+      if(!others.length){ S.fam=D; S.mode=MODULES[0]; S.step=2; return; } }
     const main=others[0], compType=ATT_CFG[main.type]&&ATT_CFG[main.type].companion, comp=compType?others.find(x=>x!==main&&x.type===compType):null; S.salComp=null;
     if(others.length>(comp?2:1)) toast(`Se procesa ${main.f.name}; los formularios se procesan de uno en uno.`);
-    S.pending=null;
     if(main.type==='generic'){ await genericLoad(others.filter(x=>x.type==='generic').map(x=>x.f)); return; }
     if(main.type==='comunitarias'){ S.com=comLoad(main.wb,main.f.name); S.mode=COM_MODULE; S.step=2; return; }
     if(main.type==='nfi'||main.type==='wash'){ S.nfiWb={wb:main.wb,name:main.f.name,type:main.type}; S.nfi=nfiLoad(main.wb,main.f.name,S.registro||null,main.type); S.mode=NFI_MODULE; S.step=2; return; }

@@ -9,6 +9,11 @@
 .tb-mitem b{font-size:13px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .tb-actions{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:0}
+.tb-actions-pills{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:auto;padding-top:4px}
+.pr-pill.tb-open{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);height:34px}
+.pr-pill.tb-open:hover{filter:brightness(1.07);background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button.pr-pill.tb-copy{height:34px;padding:0 11px;cursor:pointer;font-family:inherit}
+button.pr-pill.tb-copy:hover{border-color:var(--accent);color:var(--accent)}
 .pj-link.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .pj-link.primary:hover{filter:brightness(1.07);background:var(--accent);border-color:var(--accent)}
 button.pj-link{font-family:inherit;cursor:pointer}

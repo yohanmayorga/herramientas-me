@@ -207,7 +207,6 @@ function famViewExport(){
   <p class="lead">Este formulario no se reporta en la 345W. Elige la salida que necesitas.</p>
   <div class="exports">
     <div class="exp"><h3>Limpieza de datos</h3><p>Un Excel con las pestañas vzl_cases y beneficiaries_vzl completas y en el mismo orden, con una columna «Estado de revisión»: filas en rojo para borrar (con la acción sugerida y los pasos previos, como asignar un nuevo representante o reasignar atenciones) y celdas en amarillo para corregir, con las columnas Observaciones y Qué hacer. Incluye el detalle de duplicados. Analiza el archivo completo y no modifica el original.${(S.famAtt||[]).length?'':' <b>Sin formularios de atenciones cargados, el cruce quedará pendiente.</b>'}</p><button class="btn primary" type="button" id="exErr">Descargar reporte</button></div>
-    <div class="exp"><h3>Tabla para Power BI</h3><p>Una sola tabla con una fila por persona y los datos de su familia, edad al momento del registro y una columna 1/0 por cada perfil o condición. ${fmt(n)} filas${F.from?` registradas entre el ${esc(F.from)} y el ${esc(F.to)}`:''}.</p><div class="row"><button class="btn primary" type="button" id="exPbi" ${n?'':'disabled'}>Descargar Excel</button><button class="btn" type="button" id="exCsv" ${n?'':'disabled'}>Descargar CSV</button></div></div>
     <div class="exp"><h3>Construir informe</h3><p>Un PDF de una página con el resumen de lo realizado por uno o varios equipos implementadores: familias, personas, perfil demográfico, ubicaciones y calidad de los datos. Tiene sus propios criterios de periodo, equipo y ubicación.</p><button class="btn primary" type="button" id="exRep">Construir informe</button></div>
     <div class="exp"><h3>Tablero interactivo</h3><p>Un tablero con filtros de periodo, estado, municipio, parroquia y socio: resultados por formulario, desagregación por edad y sexo, población clave, histórico, ubicaciones y socios. Se puede exportar en PDF con los filtros aplicados.</p><button class="btn primary" type="button" data-opendash>Abrir tablero</button></div>
   </div>
@@ -222,7 +221,7 @@ function famBind(){
       inp.onchange=()=>{ famLoadAtt([...inp.files]); inp.value=''; }; }
     document.querySelectorAll('[data-attdel]').forEach(b=>b.onclick=()=>{ S.famAtt.splice(+b.dataset.attdel,1); render(); }); }
   if(S.step===3){
-    const upd=()=>{ $('#fN').textContent=fmt(famPbiTable().data.length); $('#famSum').innerHTML=famSumRows(famSummary()); };
+    const upd=()=>{ const el=$('#fN'); if(el) el.textContent=fmt(famPbiTable().data.length); $('#famSum').innerHTML=famSumRows(famSummary()); };
     const F=S.fam.filters;
     if($('#fFrom')) mountPickers(new Set(S.fam.fams.map(f=>f.created).filter(Boolean)));
     const setR=(a,z)=>{ [a,z]=orderRange(a,z); F.from=a; F.to=z; $('#fFrom').value=a; $('#fTo').value=z; dpRefreshAll(); upd(); };

@@ -44,9 +44,5 @@ const HERRAMIENTAS=[
   { id:'matriz-monitoreo', nombre:'Matriz de monitoreo', icono:'matriz', estado:'disponible', grupo:'Herramientas',
     resumen:'Genera el Excel de la Matriz de monitoreo y un resumen listo para correo a partir de descargas del IMS, KoboToolbox o Excel.',
     puntos:['Configuración por fuente de datos (IMS, Kobo y EXCEL)','En IMS (NFI): selección de Proyecto y Tipo por kit, omisión de socios errados y separación de recurrentes (SI/NO)','Resumen automático de personas por sexo/edad, periodo y registros omitidos'],
-    vista:viewMatrizMonitoreo, enlazar:bindMatrizMonitoreo },
-  { id:'creacion-kobo', nombre:'Creación de Kobo', icono:'kobo', estado:'disponible', grupo:'Herramientas',
-    resumen:'Constructor visual de formularios XLSForm para KoboToolbox con carga, edición, geografía en cascada y exportación a Excel.',
-    puntos:['Arrastrar y soltar campos, grupos y repeticiones, o cargar un XLSForm (.xlsx) existente para editarlo','Asistentes visuales para dependencias (relevant), restricciones (constraint) y listas de opciones','Campos geográficos (Estado, Municipio, Parroquia y Comunidad) con catálogo INE en memoria o ingreso manual en cascada'],
-    vista:viewCreacionKobo, enlazar:bindCreacionKobo }
+    vista:viewMatrizMonitoreo, enlazar:bindMatrizMonitoreo }
 ];

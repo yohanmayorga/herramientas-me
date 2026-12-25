@@ -247,9 +247,9 @@ function famViewVerify(){
   <div class="panel"><p class="muted" style="margin:0 0 10px;font-size:14px">Para decidir qué duplicados eliminar y qué atenciones reasignar, carga los formularios de atenciones individuales (salud, salud mental, protección, psicosocial) y de entregas de kits (NFI, WASH). Si no los cargas, la limpieza marcará esa revisión como <b>pendiente</b>.</p>
     ${(S.famAtt||[]).map((x,i)=>`<div class="pendrow"><div class="pendfile"><b>${esc(x.label)}</b><span class="muted">${esc(x.file)} · ${fmt(x.obj.rows.length)} registros</span></div><button class="btn sm" type="button" data-attdel="${i}">Quitar</button></div>`).join('')}
     <div class="drop" id="attDrop" tabindex="0" role="button" aria-label="Cargar formularios de atenciones" style="margin-top:10px;padding:22px"><strong>Arrastra aquí los formularios de atenciones y kits</strong><span>Opcional · puedes cargar varios a la vez</span></div><input type="file" id="attIn" accept=".xlsx,.xls" multiple hidden></div>`}
-  <h2>Columnas utilizadas</h2>
+  ${D.fatal.length?`<h2>Columnas faltantes</h2>
   <div class="scroll"><table class="ledger"><thead><tr><th>Campo</th><th>Pestaña</th><th>Columna</th><th>Estado</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="muted" style="font-size:13px;margin:8px 0 0">* Obligatorias: son las que usan el reporte de errores, la tabla para Power BI y el informe. Las columnas adicionales del Excel se ignoran. Las columnas se ubican por su nombre interno del IMS (fila 1) o, si no existe, por su etiqueta (fila 2).</p>
+  <p class="muted" style="font-size:13px;margin:8px 0 0">* Obligatorias: son las que usan el reporte de errores, la tabla para Power BI y el informe. Las columnas adicionales del Excel se ignoran. Las columnas se ubican por su nombre interno del IMS (fila 1) o, si no existe, por su etiqueta (fila 2).</p>`:''}
   <div class="actions"><button class="btn" type="button" id="back">Cargar otro archivo</button><button class="btn primary" type="button" id="next" ${D.fatal.length?'disabled':''}>Continuar</button></div>`;
 }
 function famMonthButtons(){
@@ -259,7 +259,9 @@ function famMonthButtons(){
     return `<button class="btn sm" type="button" data-frange="${a}|${z}">${MONTHS[mo-1]} ${y}</button>`; }).join('');
 }
 function famSumRows(sum){
-  return sum.map(r=>`<tr><td>${esc(r[0])}</td><td style="white-space:normal">${esc(r[1])}</td><td class="num"><span class="status ${r[2]?(r[1].includes('alerta')||r[0]==='Adicional'?'warn':'bad'):'ok'}">${fmt(r[2])}</span></td><td class="muted">${esc(r[3])}</td></tr>`).join('');
+  const list=sum.filter(r=>r[2]>0);
+  if(!list.length) return '<tr><td colspan="4" class="muted">Sin incidencias encontradas.</td></tr>';
+  return list.map(r=>`<tr><td>${esc(r[0])}</td><td style="white-space:normal">${esc(r[1])}</td><td class="num"><span class="status ${r[1].includes('alerta')||r[0]==='Adicional'?'warn':'bad'}">${fmt(r[2])}</span></td><td class="muted">${esc(r[3])}</td></tr>`).join('');
 }
 function famViewReview(){
   const D=S.fam, F=D.filters, sum=famSummary();
@@ -272,7 +274,7 @@ function famViewReview(){
   const {cols,data}=famPbiTable(); const C=cols.slice(0,17);
   const prev=data.slice(0,50).map(r=>`<tr>${C.map((c,i)=>`<td class="${typeof r[i]==='number'?'num':''}">${esc(r[i]??'')}</td>`).join('')}</tr>`).join('');
   return `<h1>Datos a procesar</h1>
-  <p class="lead">El periodo y los criterios se aplican al reporte de errores y a la tabla para Power BI. Los duplicados se buscan en todo el archivo y se listan los que involucran a familias del periodo elegido.</p>
+  <p class="lead">El periodo y los criterios se aplican al reporte de errores y a las salidas. Los duplicados se buscan en todo el archivo y se listan los que involucran a familias del periodo elegido.</p>
   <h2 style="margin-top:0">Incidencias encontradas</h2>
   <div class="scroll"><table><thead><tr><th>Criterio</th><th>Descripción</th><th class="num">Cantidad</th><th>Unidad</th></tr></thead><tbody id="famSum">
   ${famSumRows(sum)}</tbody></table></div>
@@ -285,7 +287,5 @@ function famViewReview(){
       '<p class="muted" style="margin:0">El archivo no trae la columna Created Date, así que no es posible filtrar por periodo.</p>'}</div></div>
     <div><h2>Criterios</h2>${cats}</div>
   </div>
-  <h2>Vista previa de la tabla para Power BI <span class="muted" style="font-weight:400;font-size:14px">(<span id="fN">${fmt(data.length)}</span> filas; primeras 50)</span></h2>
-  <div class="scroll" style="max-height:420px"><table><thead><tr>${C.map(c=>`<th>${esc(c.h)}</th>`).join('')}</tr></thead><tbody>${prev||`<tr><td colspan="${C.length}" class="muted">Ningún registro cumple los filtros.</td></tr>`}</tbody></table></div>
   <div class="actions"><button class="btn" type="button" id="back">Volver</button><button class="btn primary" type="button" id="next">Continuar a exportar</button></div>`;
 }

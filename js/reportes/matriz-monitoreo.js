@@ -42,7 +42,7 @@ const IMS_FORM_OPTS = [
   ['wash','Entrega de kits y servicios WASH'],
   ['salud','Atenciones en salud'],
   ['mental','Atenciones en salud mental'],
-  ['proteccion','Atenciones en protección'],
+  ['proteccion','Orientación de protección'],
   ['psicosocial','Atenciones psicosociales (Protección)'],
   ['comunitarias','Actividades comunitarias']
 ];
@@ -2107,13 +2107,12 @@ function viewMatrizMonitoreo(){
     </div>`;
   })() : '';
 
-  return `<div class="portal">
-    <section class="p-hero pj-hero">
-      <div>
+  return `<div class="portal pr-page">
+    <div class="pr-head">
+      <div class="pr-head-left">
         <h1>Matriz de monitoreo</h1>
-        <p>Genera el Excel de la Matriz de monitoreo a partir de descargas del IMS, KoboToolbox o archivos Excel.</p>
       </div>
-    </section>
+    </div>
 
     <h2 style="margin-top:0">1. Fuente de datos</h2>
     <div class="p-grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-bottom:18px">${srcCards}</div>

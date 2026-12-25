@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Herramientas M&amp;E</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312151C'/%3E%3Ctext x='16' y='21.2' text-anchor='middle' font-family='Inter,Arial,sans-serif' font-size='14' font-weight='700' letter-spacing='-0.6' fill='%23FFFFFF'%3EME%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230033A0'/%3E%3Ctext x='16' y='21.2' text-anchor='middle' font-family='Inter,Arial,sans-serif' font-size='14' font-weight='700' letter-spacing='-0.6' fill='%23FFFFFF'%3EME%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -12,6 +12,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
   // =========================================================================
   // MODO EN CONSTRUCCIÓN (cambia entre true y false para ocultar o publicar)
@@ -20,7 +23,7 @@
   // =========================================================================
   var EN_CONSTRUCCION = false;
 
-  window.APP_VERSION='2026.12.22.15';
+  window.APP_VERSION='2026.12.25.37';
   var isLocal=location.protocol==='file:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'||location.hostname==='::1'||location.hostname==='[::1]';
   window.SITE_MAINTENANCE=EN_CONSTRUCCION&&!isLocal;
   window.withAppVersion=function(u){ return u+(u.indexOf('?')===-1?'?':'&')+'v='+encodeURIComponent(window.APP_VERSION); };
@@ -36,7 +39,7 @@
     'css/plataforma.css',
     'css/proyectos.css',
     'css/tableros.css',
-    'css/creacion-kobo.css'
+    'css/admin.css'
   ].forEach(function(href){
     document.write('<link rel="stylesheet" href="'+window.withAppVersion(href)+'">');
   });
@@ -52,20 +55,24 @@
   <h1 id="maintTitle">Sitio en construcción</h1>
   <div class="construccion-foot">Para consultas, escribir a <a href="mailto:ymayorga@iom.int">ymayorga@iom.int</a></div>
 </main>
-<header class="top" aria-label="Barra móvil">
-  <button class="btn menu-btn" id="btnMenu" type="button" aria-label="Abrir menú" aria-controls="side" aria-expanded="false"></button>
-  <a class="brandwrap" href="/inicio" aria-label="Herramientas M&amp;E: ir al inicio"><span class="brand-mark" aria-hidden="true">M<span class="bm-e">E</span></span><div class="brand">Herramientas M&amp;E<small>OIM Venezuela</small></div></a>
-  <div class="spacer"></div>
-  <span id="btnGuide" hidden aria-hidden="true"><span class="blabel"></span></span>
-  <button class="btn js-theme-btn" id="btnTheme" type="button" aria-pressed="false">☾ <span class="blabel">Modo oscuro</span></button>
-</header>
-
 <div class="shell">
   <nav class="side" id="side" aria-label="Herramientas"></nav>
   <div class="side-scrim" id="sideScrim"></div>
+  <header class="top" aria-label="Barra superior">
+    <button class="btn menu-btn" id="btnMenu" type="button" aria-label="Abrir menú" aria-controls="side" aria-expanded="false"></button>
+    <a class="brandwrap" href="/inicio" aria-label="Herramientas M&amp;E: ir al inicio"><span class="brand-mark" aria-hidden="true">M<span class="bm-e">E</span></span><div class="brand">Herramientas M&amp;E<small>OIM Venezuela</small></div></a>
+    <div class="top-title" id="topTitle">Inicio</div>
+    <span id="btnGuide" hidden aria-hidden="true"><span class="blabel"></span></span>
+  </header>
+  <div class="top-dd side-dd" id="notifDrop" hidden>
+    <div class="top-dd-h"><strong>Notificaciones</strong><button type="button" id="notifReadAll">Marcar leídas</button></div>
+    <div class="top-dd-list" id="notifList"></div>
+  </div>
+  <div class="top-dd user-dd side-dd" id="userDrop" hidden></div>
   <div class="content">
     <main id="home"></main>
     <div class="wrap" hidden>
+      <div class="wrap-head" id="wrapHead" hidden></div>
       <nav class="rail" aria-label="Pasos">
         <ol id="rail"></ol>
       </nav>
@@ -75,6 +82,28 @@
   <div class="side-scrim filter-scrim" id="filterScrim"></div>
   <aside class="side-panel side-filters" id="sideFilters" aria-label="Filtros" hidden></aside>
 </div>
+
+<dialog id="loginDlg" class="login-dlg" aria-labelledby="loginTitle">
+  <form class="login-form" id="loginForm" method="dialog">
+    <div>
+      <h2 id="loginTitle">Iniciar sesión</h2>
+      <p>Ingresa con tu cuenta para acceder al panel de administración y tus avisos.</p>
+    </div>
+    <label class="adm-field"><span>Correo electrónico</span><input class="in" type="email" id="loginEmail" required autocomplete="username" placeholder="correo@iom.int"></label>
+    <label class="adm-field"><span>Contraseña</span><input class="in" type="password" id="loginPass" required autocomplete="current-password" placeholder="••••••••"></label>
+    <div class="login-err" id="loginErr" hidden></div>
+    <div class="row" style="justify-content:flex-end;margin-top:4px">
+      <button class="btn" type="button" id="loginCancel">Cancelar</button>
+      <button class="btn primary" type="submit" id="loginSubmit">Entrar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="adminItemDlg" class="adm-dlg" aria-labelledby="admDlgTitle">
+  <div class="dlg-h"><strong id="admDlgTitle">Editar registro</strong><button class="btn sm" type="button" id="admDlgClose">Cerrar</button></div>
+  <div class="dlg-b"><form id="admDlgForm" class="adm-form-grid"></form></div>
+  <div class="dlg-f"><button class="btn" type="button" id="admDlgCancel">Cancelar</button><button class="btn primary" type="button" id="admDlgSave">Guardar</button></div>
+</dialog>
 
 <dialog id="confirmDlg" class="cfdlg" aria-labelledby="cfTitle">
   <div class="dlg-b"><h2 id="cfTitle" style="margin:0 0 8px;font-size:18px"></h2><p id="cfMsg" class="muted" style="margin:0"></p></div>
@@ -143,10 +172,9 @@
       'js/formularios/datos-formularios.js',
       'js/formularios/formularios.js',
       'js/reportes/matriz-monitoreo.js',
-      'js/creacion-kobo/catalogo-geo.js',
-      'js/creacion-kobo/xlsform-io.js',
-      'js/creacion-kobo/creacion-kobo.js',
       'js/plataforma/herramientas.js',
+      'js/plataforma/firebase.js',
+      'js/plataforma/admin.js',
       'js/plataforma/navegacion.js',
       'js/inicio.js'
     ].forEach(function(src){

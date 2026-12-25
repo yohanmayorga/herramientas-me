@@ -1,4 +1,4 @@
-/* Herramientas M&E · Sección Repositorio de tableros: filtros, resumen, tarjetas y lista */
+/* Herramientas M&E · Sección Repositorio de tableros: filtros, KPIs, tabla y tarjetas */
 const TBL={ q:'', proyecto:'', tipo:'', alcance:'', estado:'', actualizacion:'', frecuencia:'', vista:'lista', vistaManual:false };
 
 const TBL_ICON={
@@ -10,11 +10,12 @@ const TBL_ICON={
   general:'<circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>',
   proyecto:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
   copiar:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
-  filtro:'<path d="M3 5h18M6 12h12M10 19h4"/>',
   tarjetas:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
-  lista:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'
+  lista:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  limpiar:'<path d="M18 6 6 18M6 6l12 12"/>',
+  filtro:'<path d="M3 5h18M6 12h12M10 19h4"/>'
 };
-const tbIco=(n,s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${TBL_ICON[n]||''}</svg>`;
+const tbIco=(n,s=15)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${TBL_ICON[n]||''}</svg>`;
 const tbNorm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 
 function tbEstadoClase(est){
@@ -38,30 +39,76 @@ function tbFiltrados(){
   });
 }
 
-function tbCard(t){
+/* ===== KPIs monocromáticos separados ===== */
+function tbResumen(L){
+  const activos=L.filter(t=>tbEstadoClase(t.estado)==='ok').length;
+  const fin=L.filter(t=>tbEstadoClase(t.estado)==='off').length;
+  const gens=L.filter(t=>t.alcance==='General').length;
+  const socios=L.filter(t=>t.alcance!=='General').length;
+  const proys=new Set(L.map(t=>t.proyecto).filter(p=>p&&tbNorm(p)!=='no aplica')).size;
+  return `<div class="pr-kpis">
+    <div class="pr-kpi">
+      <div class="pr-kpi-top">
+        <span class="pr-kpi-ic">${tbIco('tarjetas',17)}</span>
+        <span class="pr-kpi-lbl">Tableros</span>
+      </div>
+      <b class="pr-kpi-val">${L.length}</b>
+      <small class="pr-kpi-sub">${activos} activos · ${fin} finalizados</small>
+    </div>
+    <div class="pr-kpi">
+      <div class="pr-kpi-top">
+        <span class="pr-kpi-ic">${tbIco('general',17)}</span>
+        <span class="pr-kpi-lbl">Generales</span>
+      </div>
+      <b class="pr-kpi-val">${gens}</b>
+      <small class="pr-kpi-sub">Consolidados</small>
+    </div>
+    <div class="pr-kpi">
+      <div class="pr-kpi-top">
+        <span class="pr-kpi-ic">${tbIco('socio',17)}</span>
+        <span class="pr-kpi-lbl">Por socio</span>
+      </div>
+      <b class="pr-kpi-val">${socios}</b>
+      <small class="pr-kpi-sub">Seguimiento individual</small>
+    </div>
+    <div class="pr-kpi">
+      <div class="pr-kpi-top">
+        <span class="pr-kpi-ic">${tbIco('proyecto',17)}</span>
+        <span class="pr-kpi-lbl">Proyectos</span>
+      </div>
+      <b class="pr-kpi-val">${proys}</b>
+      <small class="pr-kpi-sub">Con tablero registrado</small>
+    </div>
+  </div>`;
+}
+
+function tbCard(t,i=0){
   const ec=tbEstadoClase(t.estado), done=ec==='off';
   const esGen=t.alcance==='General', sinProy=tbNorm(t.proyecto)==='no aplica';
-  return `<article class="pj-card t-${t.tipo==='Emergencia'?'em':'re'}${done?' done':''}">
-    <div class="pj-top">
-      <span class="pj-tipo">${esc(t.proyecto)} · ${esc(t.tipo)}</span>
-      <span class="pj-st ${ec}">${esc(t.estado)}</span>
+  const tipoCls=t.tipo==='Emergencia'?'em':'re';
+  return `<article class="pr-card t-${tipoCls}${done?' done':''}" style="--stagger:${Math.min(i,12)}">
+    <div class="pr-card-top">
+      <span class="pr-tag ${tipoCls}">${esc(t.proyecto)} · ${esc(t.tipo)}</span>
+      <span class="pr-status ${ec}"><i class="pr-dot" aria-hidden="true"></i>${esc(t.estado)}</span>
     </div>
-    <h3>${esc(t.nombre)}</h3>
-    <div class="tb-sub">${tbIco(esGen?'general':'socio',14)}<span>${esc(esGen?(sinProy?'Consolidado general':'Consolidado general del proyecto'):`Socio: ${t.socio||t.nombre}`)}</span></div>
-    <p class="tb-desc">${esc(t.descripcion)}</p>
+    <div>
+      <h3 class="pr-name">${esc(t.nombre)}</h3>
+      <div class="tb-sub">${tbIco(esGen?'general':'socio',13)}<span>${esc(esGen?(sinProy?'Consolidado general':'Consolidado general del proyecto'):`Socio: ${t.socio||t.nombre}`)}</span></div>
+    </div>
+    ${t.descripcion?`<p class="tb-desc">${esc(t.descripcion)}</p>`:''}
     <div class="tb-meta">
       <div class="tb-mitem">
-        <span>${tbIco('sync',13)} Actualización</span>
+        <span>${tbIco('sync',12)} Actualización</span>
         <b title="${esc(t.actualizacion)}">${esc(t.actualizacion)}</b>
       </div>
       <div class="tb-mitem">
-        <span>${tbIco('reloj',13)} Frecuencia</span>
+        <span>${tbIco('reloj',12)} Frecuencia</span>
         <b title="${esc(t.frecuencia)}">${esc(t.frecuencia)}</b>
       </div>
     </div>
-    <div class="tb-actions">
-      <a class="pj-link primary" href="${esc(t.url)}" target="_blank" rel="noopener noreferrer" title="Abrir tablero en una pestaña nueva">${tbIco('ext',15)}<span>Abrir tablero</span></a>
-      <button class="pj-link icon-only" type="button" data-copy="${esc(t.url)}" title="Copiar enlace del tablero" aria-label="Copiar enlace de ${esc(t.nombre)}">${tbIco('copiar',15)}</button>
+    <div class="tb-actions-pills">
+      <a class="pr-pill tb-open" href="${esc(t.url)}" target="_blank" rel="noopener noreferrer" title="Abrir tablero en una pestaña nueva">${tbIco('ext',13)}<span>Abrir tablero</span></a>
+      <button class="pr-pill tb-copy" type="button" data-copy="${esc(t.url)}" title="Copiar enlace del tablero" aria-label="Copiar enlace de ${esc(t.nombre)}">${tbIco('copiar',13)}</button>
     </div>
   </article>`;
 }
@@ -103,51 +150,55 @@ function tbActiveCount(){
 
 function viewTablerosFiltros(){
   const opt=(v,l,cur)=>`<option value="${esc(v)}"${cur===v?' selected':''}>${esc(l)}</option>`;
-  const seg=(k,vals)=>`<div class="pj-seg" role="group">${vals.map(([v,l,ic])=>`<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${TBL[k]===v}">${ic?tbIco(ic,15):''}<span>${l}</span></button>`).join('')}</div>`;
+  const seg=(k,vals)=>`<div class="pr-seg" role="group">${vals.map(([v,l])=>`<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${TBL[k]===v}">${l}</button>`).join('')}</div>`;
   const proys=[...new Set(TABLEROS.map(t=>t.proyecto))];
   const estados=[...new Set(['Activo','Finalizado',...TABLEROS.map(t=>t.estado)])];
   const acts=[...new Set(TABLEROS.map(t=>t.actualizacion))];
   const freqs=[...new Set(TABLEROS.map(t=>t.frecuencia))];
   const n=tbActiveCount();
-  return `<div class="sf-wrap pj tb" role="search">
-    <div class="side-h sf-head"><span>Filtros</span><button class="btn sm sf-close" type="button" data-fclose aria-label="Cerrar filtros">✕</button></div>
-    <div class="sf-body">
-      <label class="pj-search">${tbIco('buscar',18)}<input class="in" id="tbQ" type="search" placeholder="Buscar por tablero, socio o proyecto" value="${esc(TBL.q)}" aria-label="Buscar tableros"></label>
-      <label class="pj-fg"><span class="pj-fl">Proyecto</span><select class="in" id="tbProyecto">${opt('','Todos',TBL.proyecto)}${proys.map(p=>opt(p,p,TBL.proyecto)).join('')}</select></label>
-      <div class="pj-fg"><span class="pj-fl">Tipo</span>${seg('tipo',[['','Todos'],['Regular','Regular'],['Emergencia','Emergencia']])}</div>
-      <div class="pj-fg"><span class="pj-fl">Alcance</span>${seg('alcance',[['','Todos'],['General','General'],['Socio','Por socio']])}</div>
-      <label class="pj-fg"><span class="pj-fl">Estado</span><select class="in" id="tbEstado">${opt('','Todos',TBL.estado)}${estados.map(e=>opt(e,e,TBL.estado)).join('')}</select></label>
-      <label class="pj-fg"><span class="pj-fl">Actualización</span><select class="in" id="tbAct">${opt('','Todas',TBL.actualizacion)}${acts.map(a=>opt(a,a,TBL.actualizacion)).join('')}</select></label>
-      <label class="pj-fg"><span class="pj-fl">Frecuencia</span><select class="in" id="tbFreq">${opt('','Todas',TBL.frecuencia)}${freqs.map(f=>opt(f,f,TBL.frecuencia)).join('')}</select></label>
-      <div class="pj-fg"><span class="pj-fl">Vista</span>${seg('vista',[['lista','Lista','lista'],['tarjetas','Tarjetas','tarjetas']])}</div>
+  return `<div class="pr-bar" role="search">
+    <div class="pr-bar-head">
+      <span class="pr-bar-title">${tbIco('filtro',14)}<span>Panel de filtros</span></span>
+      <button class="pr-clear${n?' is-on':''}" type="button" id="tbClear" title="Borrar filtros">${tbIco('limpiar',13)}<span>Limpiar${n?` (${n})`:''}</span></button>
     </div>
-    <div class="sf-foot">
-      <button class="btn sm pj-clear" type="button" id="tbClear"${n?'':' hidden'}>Limpiar filtros</button>
-      <button class="btn sm primary sf-done" type="button" data-fclose>Ver resultados</button>
+    <div class="pr-bar-row">
+      <label class="pr-search">
+        ${tbIco('buscar',16)}
+        <input id="tbQ" type="search" placeholder="Buscar tablero, socio o proyecto…" value="${esc(TBL.q)}" aria-label="Buscar tableros">
+      </label>
+      <div class="pr-bar-group">
+        ${seg('tipo',[['','Todos'],['Regular','Regular'],['Emergencia','Emergencia']])}
+        ${seg('alcance',[['','Todos'],['General','General'],['Socio','Por socio']])}
+        <select class="pr-sel" id="tbProyecto" aria-label="Filtrar por proyecto">${opt('','Proyecto: Todos',TBL.proyecto)}${proys.map(p=>opt(p,p,TBL.proyecto)).join('')}</select>
+        <select class="pr-sel" id="tbEstado" aria-label="Filtrar por estado">${opt('','Estado: Todos',TBL.estado)}${estados.map(e=>opt(e,e,TBL.estado)).join('')}</select>
+        <select class="pr-sel" id="tbAct" aria-label="Filtrar por actualización">${opt('','Actualización: Todas',TBL.actualizacion)}${acts.map(a=>opt(a,a,TBL.actualizacion)).join('')}</select>
+        <select class="pr-sel" id="tbFreq" aria-label="Filtrar por frecuencia">${opt('','Frecuencia: Todas',TBL.frecuencia)}${freqs.map(f=>opt(f,f,TBL.frecuencia)).join('')}</select>
+      </div>
     </div>
   </div>`;
 }
 
 function viewTableros(){
-  const n=tbActiveCount();
-  const open=document.body.classList.contains('filters-open');
-  return `<div class="portal pj tb">
-    <section class="p-hero pj-hero">
-      <div>
+  const vbtn=(v,l,ic)=>`<button type="button" data-k="vista" data-v="${v}" aria-pressed="${TBL.vista===v}" title="${l}">${tbIco(ic,15)}<span>${l}</span></button>`;
+  return `<div class="portal pj pr-page tb">
+    <div class="pr-head">
+      <div class="pr-head-left">
         <h1>Repositorio de tableros</h1>
-        <p>Listado de tableros desarrollados en Power BI para el seguimiento de los proyectos de la organización y sus socios implementadores.</p>
+        <span class="pr-count-pill" id="tbCountPill"></span>
       </div>
-      <div class="pj-hero-side">
-        <div class="pj-today">${tbIco('reloj',15)} Power BI · Seguimiento de proyectos</div>
-        <button class="btn pj-fbtn" type="button" data-fopen aria-expanded="${open}" aria-controls="sideFilters">${tbIco('filtro',16)}<span>Filtros</span><span class="fcount" id="tbFCount"${n?'':' hidden'}>${n}</span></button>
+      <div class="pr-vswitch" role="group" aria-label="Cambiar vista">
+        ${vbtn('lista','Lista','lista')}
+        ${vbtn('tarjetas','Tarjetas','tarjetas')}
       </div>
-    </section>
+    </div>
+    <div id="tbFilters"></div>
+    <div id="tbKpisOut"></div>
     <div id="tbOut"></div>
   </div>`;
 }
 
 function tbSyncVistaBtns(){
-  document.querySelectorAll('.tb .pj-seg button[data-k="vista"]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===TBL.vista));
+  document.querySelectorAll('.tb .pr-vswitch button[data-k="vista"]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===TBL.vista));
 }
 
 function tbCopyUrl(url){
@@ -170,49 +221,51 @@ function tbPaint(){
   const L=tbFiltrados(), out=$('#tbOut');
   if(!out) return;
   if(!TBL.vistaManual) TBL.vista=(window.innerWidth<=960||(window.innerHeight<=600&&window.innerWidth>window.innerHeight))?'tarjetas':'lista';
+  const kpiOut=$('#tbKpisOut');
+  if(kpiOut) kpiOut.innerHTML=tbResumen(L);
+  const pill=$('#tbCountPill');
+  if(pill) pill.textContent=`${L.length} ${L.length===1?'tablero':'tableros'}`;
   if(!L.length){
     out.innerHTML='<div class="p-box pj-empty">No hay tableros que coincidan con los filtros seleccionados.</div>';
   } else {
-    out.innerHTML=TBL.vista==='lista'?tbTabla(L):`<div class="pj-grid">${L.map(tbCard).join('')}</div>`;
+    out.innerHTML=TBL.vista==='lista'?tbTabla(L):`<div class="pr-grid">${L.map((t,i)=>tbCard(t,i)).join('')}</div>`;
     if(!TBL.vistaManual&&TBL.vista==='lista'){
       const wrap=out.querySelector('.pj-tbl-wrap');
       if(wrap&&wrap.scrollWidth>wrap.clientWidth+2){
         TBL.vista='tarjetas';
-        out.innerHTML=`<div class="pj-grid">${L.map(tbCard).join('')}</div>`;
+        out.innerHTML=`<div class="pr-grid">${L.map((t,i)=>tbCard(t,i)).join('')}</div>`;
       }
     }
   }
   tbSyncVistaBtns();
   const n=tbActiveCount();
-  const cl=$('#tbClear'); if(cl) cl.hidden=!n;
-  const fc=$('#tbFCount'); if(fc){ fc.textContent=n; fc.hidden=!n; }
+  const cl=$('#tbClear'); if(cl){ cl.classList.toggle('is-on',n>0); const sp=cl.querySelector('span'); if(sp) sp.textContent=n?`Limpiar (${n})`:'Limpiar'; }
   out.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>tbCopyUrl(b.dataset.copy));
 }
 
 let tbResizeObs=null;
 function bindTableros(){
-  const sf=$('#sideFilters');
+  const sf=$('#tbFilters');
   if(sf) sf.innerHTML=viewTablerosFiltros();
-  document.querySelectorAll('[data-fopen]').forEach(b=>b.onclick=()=>filterDrawer(!document.body.classList.contains('filters-open')));
-  document.querySelectorAll('[data-fclose]').forEach(b=>b.onclick=()=>filterDrawer(false));
-  $('#tbQ').addEventListener('input',e=>{ TBL.q=e.target.value; tbPaint(); });
-  document.querySelectorAll('.tb .pj-seg button').forEach(b=>b.onclick=()=>{
+  const qEl=$('#tbQ');
+  if(qEl) qEl.addEventListener('input',e=>{ TBL.q=e.target.value; tbPaint(); });
+  document.querySelectorAll('.tb .pr-seg button, .tb .pr-vswitch button').forEach(b=>b.onclick=()=>{
     if(b.dataset.k==='vista') TBL.vistaManual=true;
     TBL[b.dataset.k]=b.dataset.v;
-    document.querySelectorAll(`.tb .pj-seg button[data-k="${b.dataset.k}"]`).forEach(x=>x.setAttribute('aria-pressed',x===b));
+    document.querySelectorAll(`.tb button[data-k="${b.dataset.k}"]`).forEach(x=>x.setAttribute('aria-pressed',x===b));
     tbPaint();
   });
-  $('#tbProyecto').onchange=e=>{ TBL.proyecto=e.target.value; tbPaint(); };
-  $('#tbEstado').onchange=e=>{ TBL.estado=e.target.value; tbPaint(); };
-  $('#tbAct').onchange=e=>{ TBL.actualizacion=e.target.value; tbPaint(); };
-  $('#tbFreq').onchange=e=>{ TBL.frecuencia=e.target.value; tbPaint(); };
-  $('#tbClear').onclick=()=>{
+  const pEl=$('#tbProyecto'); if(pEl) pEl.onchange=e=>{ TBL.proyecto=e.target.value; tbPaint(); };
+  const eEl=$('#tbEstado'); if(eEl) eEl.onchange=e=>{ TBL.estado=e.target.value; tbPaint(); };
+  const aEl=$('#tbAct'); if(aEl) aEl.onchange=e=>{ TBL.actualizacion=e.target.value; tbPaint(); };
+  const fEl=$('#tbFreq'); if(fEl) fEl.onchange=e=>{ TBL.frecuencia=e.target.value; tbPaint(); };
+  const cEl=$('#tbClear'); if(cEl) cEl.onclick=()=>{
     Object.assign(TBL,{q:'',proyecto:'',tipo:'',alcance:'',estado:'',actualizacion:'',frecuencia:'',vistaManual:false});
     $('#home').innerHTML=viewTableros();
     bindTableros();
   };
   if(tbResizeObs) tbResizeObs.disconnect();
-  if(window.ResizeObserver){
+  if(window.ResizeObserver&&$('#tbOut')){
     let lastW=0;
     tbResizeObs=new ResizeObserver(entries=>{
       const w=Math.round(entries[0]?.contentRect?.width||0);

@@ -176,30 +176,29 @@ function comViewVerify(){
     <p class="muted" style="margin:0 0 8px;font-size:14px">Desmarca los socios que no deberían realizar este tipo de actividad. Sus actividades se reportan en la limpieza, pero se incluyen igual en Power BI y en el informe.</p>
     <div class="row" style="margin:0 0 6px"><button class="btn sm" type="button" data-vall="${t.id}">Seleccionar todos</button><button class="btn sm" type="button" data-vnone="${t.id}">Quitar todos</button></div>
     ${C.socios[t.id].map(([x,n])=>`<label class="check"><input type="checkbox" data-cvalid="${t.id}" value="${esc(fold(x))}" ${C.valid[t.id].has(fold(x))?'checked':''}> ${esc(x)} <span class="muted">(${fmt(n)} actividades)</span></label>`).join('')}</div></div>`).join('')}
-  <h2>Columnas utilizadas</h2>
+  ${C.fatal.length?`<h2>Columnas faltantes</h2>
   <div class="scroll"><table class="ledger"><thead><tr><th>Campo</th><th>Columna</th><th>Estado</th></tr></thead><tbody>${ledger}</tbody></table></div>
-  <p class="muted" style="font-size:13px;margin:8px 0 0">* Obligatorias. Se ignoran la lista de asistencia, los campos de texto libre y las columnas que el IMS marca como “No está en uso”.</p>
+  <p class="muted" style="font-size:13px;margin:8px 0 0">* Obligatorias. Se ignoran la lista de asistencia, los campos de texto libre y las columnas que el IMS marca como “No está en uso”.</p>`:''}
   <div class="actions"><button class="btn" type="button" id="back">Cargar otro archivo</button><button class="btn primary" type="button" id="next" ${C.sel.size?'':'disabled'}>Continuar</button></div>`;
 }
 function comCleanRows(){ const C=S.com, F=C.filters, base=C.rows.filter(a=>comPass(a,F,C.sel)), inB=new Set(base);
   return base.concat(C.rows.filter(a=>!inB.has(a)&&a.issues.some(i=>i.k==='fecha')&&comPass(a,{...F,from:'',to:''},C.sel))); }
 function comSumTable(rows){
-  const C=S.com, types=C.types.filter(t=>C.sel.has(t.id)), sum=comSummary(rows);
-  return `<table><thead><tr><th>Descripción</th>${types.map(t=>`<th class="num">${esc(t.name)}</th>`).join('')}</tr></thead><tbody>${sum.map(r=>`<tr><td style="white-space:normal">${esc(r[0])}</td>${r.slice(1).map(n=>`<td class="num"><span class="status ${n?(r[0].startsWith('Posibles')||r[0].includes('inusualmente')?'warn':'bad'):'ok'}">${fmt(n)}</span></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const C=S.com, types=C.types.filter(t=>C.sel.has(t.id)), sum=comSummary(rows).filter(r=>r.slice(1).some(n=>n>0));
+  const body=sum.length?sum.map(r=>`<tr><td style="white-space:normal">${esc(r[0])}</td>${r.slice(1).map(n=>`<td class="num"><span class="status ${n?(r[0].startsWith('Posibles')||r[0].includes('inusualmente')?'warn':'bad'):'ok'}">${fmt(n)}</span></td>`).join('')}</tr>`).join(''):`<tr><td colspan="${types.length+1}" class="muted">Sin incidencias encontradas.</td></tr>`;
+  return `<table><thead><tr><th>Descripción</th>${types.map(t=>`<th class="num">${esc(t.name)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`;
 }
 function comViewReview(){
   const C=S.com, F=C.filters, base=C.rows.filter(a=>C.sel.has(a.type)), rows=comSelRows(), {cols,data}=comTable(rows,[...COM_BASE1,...COM_BASE2]);
   const C2=cols.slice(0,22);
   return `<h1>Datos a procesar</h1>
-  <p class="lead">Tipos seleccionados: ${esc(C.types.filter(t=>C.sel.has(t.id)).map(t=>t.name).join(', '))}. El periodo y los criterios se aplican a la limpieza de datos y a la tabla para Power BI.</p>
+  <p class="lead">Tipos seleccionados: ${esc(C.types.filter(t=>C.sel.has(t.id)).map(t=>t.name).join(', '))}. El periodo y los criterios se aplican a las salidas.</p>
   <h2 style="margin-top:0">Incidencias encontradas <span class="muted" style="font-weight:400;font-size:14px">(actividades)</span></h2>
   <div class="scroll" id="comSum">${comSumTable(comCleanRows())}</div>
   <div class="grid2" style="margin-top:8px">
     <div><h2>Periodo de la actividad</h2><div class="panel">${periodPanel('c',C.minDate,C.maxDate,F,base.map(a=>a.fecha),'crange','Según la Fecha de la actividad.')}</div></div>
     <div><h2>Criterios</h2>${COM_CATS.map(([k,l])=>catBlock('c',k,l,base,F.cats[k],'actividades')).join('')}</div>
   </div>
-  <h2>Vista previa <span class="muted" style="font-weight:400;font-size:14px">(<span id="cN">${fmt(rows.length)}</span> actividades; primeras 50 y columnas comunes)</span></h2>
-  <div class="scroll" style="max-height:420px"><table><thead><tr>${C2.map(c=>`<th>${esc(c.h)}</th>`).join('')}</tr></thead><tbody>${data.slice(0,50).map(r=>`<tr>${C2.map((c,i)=>`<td class="${typeof r[i]==='number'?'num':''}">${esc(r[i]??'')}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${C2.length}" class="muted">Ninguna actividad cumple los filtros.</td></tr>`}</tbody></table></div>
   <div class="actions"><button class="btn" type="button" id="back">Volver</button><button class="btn primary" type="button" id="next">Continuar a exportar</button></div>`;
 }
 function comViewExport(){
@@ -209,7 +208,6 @@ function comViewExport(){
   <p class="lead">${fmt(n)} actividades de ${esc(types.map(t=>t.name).join(', '))}.</p>
   <div class="exports">
     <div class="exp"><h3>Limpieza de datos</h3><p>Un Excel con el resumen${multiT?' por tipo de actividad y una pestaña por tipo':' y una pestaña de incidencias'}: duplicados, socios no válidos, fechas, actividades y temas faltantes, respuestas de otro tipo, desagregación por sexo y edad, material distribuido, alojamiento y coordenadas. No modifica el archivo original.</p><button class="btn primary" type="button" id="exErr">Descargar reporte</button></div>
-    <div class="exp"><h3>Tabla para Power BI</h3><p>Una fila por actividad con ubicación, coordenadas válidas, socio, participantes por sexo y edad y una columna 1/0 por cada opción de actividad, tema, material y grupo poblacional.${multiT?' Incluye una hoja Consolidado con las columnas comunes y una hoja por tipo con sus columnas propias.':''}</p><div class="row"><button class="btn primary" type="button" id="exPbi" ${n?'':'disabled'}>Descargar Excel</button>${multiT?'':`<button class="btn" type="button" id="exCsv" ${n?'':'disabled'}>Descargar CSV</button>`}</div></div>
     <div class="exp"><h3>Construir informe</h3><p>Un PDF con el análisis de las actividades${multiT?', con una sección por tipo de actividad':''}: participantes, actividades realizadas, lugares, grupos poblacionales, material, socios y calidad de los datos.</p><button class="btn primary" type="button" id="exRep">Construir informe</button></div>
     <div class="exp"><h3>Tablero interactivo</h3><p>Un tablero con filtros de periodo, estado, municipio, parroquia y socio: resultados por formulario, desagregación por edad y sexo, población clave, histórico, ubicaciones y socios. Se puede exportar en PDF con los filtros aplicados.</p><button class="btn primary" type="button" data-opendash>Abrir tablero</button></div>
   </div>
@@ -359,7 +357,7 @@ function comBind(){
     document.querySelectorAll('[data-vnone]').forEach(b=>b.onclick=()=>{ document.querySelectorAll(`[data-cvalid="${b.dataset.vnone}"]`).forEach(x=>x.checked=false); syncValid(b.dataset.vnone); });
   }
   if(S.step===3){
-    const base=C.rows.filter(a=>C.sel.has(a.type)), upd=()=>{ const rows=comSelRows(); $('#cN').textContent=fmt(rows.length); $('#comSum').innerHTML=comSumTable(comCleanRows()); };
+    const base=C.rows.filter(a=>C.sel.has(a.type)), upd=()=>{ const rows=comSelRows(), el=$('#cN'); if(el) el.textContent=fmt(rows.length); $('#comSum').innerHTML=comSumTable(comCleanRows()); };
     bindPeriod('c',C.filters,base.map(a=>a.fecha),'crange',upd); bindCats('c',C.filters.cats,upd);
     on('#back','click',()=>{ S.step=2; render(); }); on('#next','click',()=>{ S.step=4; render(); });
   }

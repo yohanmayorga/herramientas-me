@@ -3,9 +3,23 @@
 const STEPS=[['Cargar','Excel descargados del IMS'],['Validar','Columnas y perfil'],['Revisar y filtrar','Calidad, fechas y criterios'],['Exportar','Formato según el uso']];
 function renderRail(){
   $('#rail').innerHTML=STEPS.map(([t,d],i)=>{ const n=i+1; const cls=n===S.step?'on':(n<S.step?'done':''); return `<li class="${cls}" ${n===S.step?'aria-current="step"':''}><span class="n">${n<S.step?'✓':n}</span><div><b>${t}</b><span class="d">${d}</span></div></li>`; }).join('');
-  const first=$('#rail li');
-  if(first&&S.step>1){ first.classList.add('rail-reset'); first.tabIndex=0; first.setAttribute('role','button'); first.title='Empezar de nuevo'; first.setAttribute('aria-label','Paso 1, Cargar: empezar de nuevo');
-    first.onclick=askRestart; first.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); askRestart(); } }; }
+  $('#rail').querySelectorAll('li').forEach((li,i)=>{
+    const n=i+1;
+    if(n<S.step){
+      li.classList.add('rail-reset');
+      li.tabIndex=0;
+      li.setAttribute('role','button');
+      li.title=`Volver al paso ${n}: ${STEPS[i][0]}`;
+      li.setAttribute('aria-label',`Volver al paso ${n}, ${STEPS[i][0]}`);
+      const go=()=>{
+        if(n===1){ S.mode=null; S.step=1; }
+        else { S.step=n; }
+        render();
+      };
+      li.onclick=go;
+      li.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } };
+    }
+  });
 }
 function confirmBox(title,msg,okLabel){
   return new Promise(res=>{ const dlg=$('#confirmDlg'); $('#cfTitle').textContent=title; $('#cfMsg').textContent=msg; $('#cfOk').textContent=okLabel;
@@ -15,7 +29,7 @@ function confirmBox(title,msg,okLabel){
 async function askRestart(){
   const ok=await confirmBox('¿Empezar de nuevo?','Se descartarán los archivos cargados, las selecciones y los filtros de este proceso, y volverás a la pantalla inicial. Los archivos que ya descargaste no se ven afectados.','Sí, empezar de nuevo');
   if(!ok) return;
-  Object.assign(S,{famAtt:null,salComp:null,mode:null,step:1,pending:null,loadMode:null,fam:null,sal:null,nfi:null,com:null,mm:null,mmLoad:null,registro:null,salWb:null,nfiWb:null,result:null,dash:null,guide:false});
+  Object.assign(S,{famAtt:null,salComp:null,mode:null,step:1,pending:null,loadMode:null,fam:null,sal:null,nfi:null,com:null,mm:null,mmLoad:null,registro:null,salWb:null,nfiWb:null,result:null,dash:null,guide:false,wiz:{step:0,goal:'',scope:'',form:''},wizShowAll:false});
   render(); toast('Listo: puedes cargar nuevos archivos.');
 }
 const GUIDE_SVG='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>';
@@ -23,51 +37,137 @@ function guideBtnHtml(cls='btn primary ims-gbtn'){
   return `<button class="${cls}" type="button" data-guide-open>${GUIDE_SVG}<span>Guía de uso</span></button>`;
 }
 function render(){
-  const wrap=document.querySelector('.wrap');
-  if(S.guide){ wrap.classList.add('guide'); $('#main').innerHTML=viewGuide(); document.querySelectorAll('[data-guide-back]').forEach(b=>b.onclick=()=>{ S.guide=false; render(); }); window.scrollTo(0,0); return; }
-  if(S.dash){ wrap.classList.add('guide'); $('#main').innerHTML=viewDash(); bindDash(); window.scrollTo(0,0); return; }
+  const wrap=document.querySelector('.wrap'), wh=$('#wrapHead');
+  if(S.guide){ wrap.classList.add('guide'); if(wh){ wh.hidden=true; wh.innerHTML=''; } $('#main').innerHTML=viewGuide(); document.querySelectorAll('[data-guide-back]').forEach(b=>b.onclick=()=>{ S.guide=false; render(); }); window.scrollTo(0,0); return; }
+  if(S.dash){ wrap.classList.add('guide'); if(wh){ wh.hidden=true; wh.innerHTML=''; } $('#main').innerHTML=viewDash(); bindDash(); window.scrollTo(0,0); return; }
   const enPortadaIms=S.step===1&&!S.loadMode;
   wrap.classList.toggle('guide',enPortadaIms);
-  renderRail(); const m=$('#main'); m.innerHTML=(S.mode&&S.step>1?S.mode.views[S.step]:[null,viewLoad,viewValidate,viewReview,viewExport][S.step])(); if(S.mode&&S.step>1) S.mode.bind(); else bindStep(); m.scrollIntoView({block:'start'}); window.scrollTo(0,0);
+  if(wh){
+    wh.hidden=true; wh.innerHTML='';
+  }
+  renderRail(); const m=$('#main'); m.innerHTML=(S.mode&&S.step>1?S.mode.views[S.step]:[null,viewLoad,viewValidate,viewReview,viewExport][S.step])(); if(S.mode&&S.step>1) S.mode.bind(); else bindStep();
+  if(S.step===4&&S.wiz&&S.wiz.goal&&!S.wizShowAll) applyWizExportFilter(m);
+  m.scrollIntoView({block:'start'}); window.scrollTo(0,0);
   document.querySelectorAll('[data-opendash]').forEach(b=>b.onclick=openDash);
   document.querySelectorAll('[data-guide-open]').forEach(b=>b.onclick=()=>{ S.guide=true; render(); });
 }
 
+function applyWizExportFilter(m){
+  const g=S.wiz&&S.wiz.goal;
+  if(!g||!m) return;
+  const exps=[...m.querySelectorAll('.exports .exp')];
+  const cleanGrid=m.querySelector('.mm-clean-grid');
+  const cleanH2=cleanGrid?cleanGrid.previousElementSibling:null;
+  const matchTitle={
+    limpieza:t=>/limpieza de datos/i.test(t),
+    informe:t=>/informe/i.test(t),
+    sitrep:t=>/sitrep/i.test(t),
+    tablero:t=>/tablero/i.test(t)
+  }[g];
+  if(!matchTitle) return;
+  let shown=0;
+  exps.forEach(card=>{
+    const h=card.querySelector('h3');
+    const keep=h&&matchTitle(h.textContent||'');
+    card.hidden=!keep;
+    if(keep) shown++;
+  });
+  if(cleanGrid){
+    const keepClean=(g==='limpieza');
+    cleanGrid.hidden=!keepClean;
+    if(cleanH2&&cleanH2.tagName==='H2') cleanH2.hidden=!keepClean;
+    if(keepClean) shown++;
+  }
+  const expWrap=m.querySelector('.exports');
+  if(expWrap){
+    const anyExpVisible=exps.some(c=>!c.hidden);
+    if(!anyExpVisible) expWrap.hidden=true;
+    else if(exps.filter(c=>!c.hidden).length===1){
+      expWrap.style.gridTemplateColumns='minmax(0,560px)';
+    }
+  }
+  // Si nada coincidió (p. ej. SITREP en archivo único), mostrar todas las opciones
+  if(!shown){
+    exps.forEach(c=>c.hidden=false);
+    if(expWrap){ expWrap.hidden=false; expWrap.style.gridTemplateColumns=''; }
+    if(cleanGrid){ cleanGrid.hidden=false; if(cleanH2) cleanH2.hidden=false; }
+    return;
+  }
+  const bar=document.createElement('div');
+  bar.style.cssText='margin:14px 0 0;display:flex;align-items:center;gap:10px';
+  bar.innerHTML='<button class="btn sm" type="button" id="wizShowAllBtn">Ver todas las opciones de exportación</button>';
+  const actions=m.querySelector('.actions');
+  if(actions) actions.parentNode.insertBefore(bar,actions);
+  else m.appendChild(bar);
+  const btn=bar.querySelector('#wizShowAllBtn');
+  if(btn) btn.onclick=()=>{ S.wizShowAll=true; render(); };
+}
+
 function pendingPanel(){
-  const P=S.pending, main=P.find(x=>x.type!=='registro'), needReg=main&&NEEDS_REG.has(main.type)&&!P.some(x=>x.type==='registro')&&!S.registro;
-  return `<h2>Confirma el tipo de archivo</h2><div class="panel" id="pendPanel">
-    <p class="muted" style="margin:0 0 10px;font-size:14px">Revisa que el tipo detectado sea el correcto. Si no lo es, elige el tipo adecuado en la lista.</p>
-    ${P.map((x,i)=>`<div class="pendrow"><div class="pendfile"><b>${esc(x.f.name)}</b><span class="muted">${x.det==='generic'?'No se reconoció el formulario':`Detectado: ${esc(FORM_TYPES.find(t=>t[0]===x.det)[1])}`}</span></div>
-      <select class="in" data-ptype="${i}" aria-label="Tipo de archivo de ${esc(x.f.name)}">${FORM_TYPES.map(([v,l])=>`<option value="${v}" ${v===x.type?'selected':''}>${l}</option>`).join('')}</select></div>`).join('')}
-    ${needReg?'<p class="muted" style="margin:10px 0 0;font-size:14px">Este formulario requiere el Registro de Familias; te lo pediremos en el siguiente paso, o puedes cargarlo ahora junto con este archivo.</p>':''}
-    <div class="actions" style="margin-top:14px"><button class="btn" type="button" id="pendCancel">Cancelar</button><button class="btn primary" type="button" id="pendOk">Confirmar y continuar</button></div></div>`;
+  const P=S.pending||[];
+  const regs=P.filter(x=>x.type==='registro');
+  const others=P.filter(x=>x.type!=='registro');
+  const recon=others.filter(x=>x.type!=='generic');
+  const hasReg=regs.length>0||!!S.registro;
+  const needReg=others.some(x=>NEEDS_REG.has(x.type))&&!hasReg;
+  const canMulti=regs.length>0&&recon.length>=1;
+  const isMultiDefault=regs.length>0&&recon.length>=2;
+  const multiMissingReg=recon.length>=2&&regs.length===0;
+
+  let summary='';
+  if(multiMissingReg){
+    summary=`<div class="note warn" style="margin:12px 0 0">Cargaste <b>${recon.length} formularios</b>. Para consolidarlos todos juntos, agrega también el <b>Registro de Familias</b>.</div>`;
+  } else if(needReg){
+    summary=`<div class="note warn" style="margin:12px 0 0">Este formulario necesita el <b>Registro de Familias</b> para vincular sexo, edad e integrantes. Puedes agregarlo ahora o continuar y cargarlo en el siguiente paso.</div>`;
+  }
+
+  const actionsHtml=isMultiDefault
+    ? `<button class="btn" type="button" id="pendCancel">Limpiar todo</button>
+       <button class="btn primary" type="button" id="pendMulti">Siguiente →</button>`
+    : canMulti
+      ? `<button class="btn" type="button" id="pendCancel">Limpiar todo</button>
+         <button class="btn" type="button" id="pendMulti">Ver consolidado</button>
+         <button class="btn primary" type="button" id="pendOk">Siguiente →</button>`
+      : `<button class="btn" type="button" id="pendCancel">Limpiar todo</button>
+         <button class="btn primary" type="button" id="pendOk">Siguiente →</button>`;
+
+  return `<div class="panel" id="pendPanel" style="margin-top:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+      <strong style="font-size:15px">Archivos cargados (${P.length})</strong>
+      <button class="btn sm" type="button" id="pendAdd">+ Agregar archivos</button>
+    </div>
+    ${P.map((x,i)=>`<div class="pendrow pendrow-sel"><div class="pendfile"><b>${esc(x.f.name)}</b><span class="muted">${x.det==='generic'?'No se reconoció el formulario':`Detectado: ${esc(FORM_TYPES.find(t=>t[0]===x.det)[1])}`}</span></div>
+      <select class="in" data-ptype="${i}" aria-label="Tipo de archivo de ${esc(x.f.name)}">${FORM_TYPES.map(([v,l])=>`<option value="${v}" ${v===x.type?'selected':''}>${l}</option>`).join('')}</select>
+      <button class="btn sm" type="button" data-pdel="${i}" aria-label="Quitar ${esc(x.f.name)}">Quitar</button></div>`).join('')}
+    ${summary}
+    <div class="actions" style="margin-top:14px">${actionsHtml}</div></div>`;
 }
 function viewGuide(){
   const forms=[['Registro de Familias','No','Familias e integrantes; base para vincular las atenciones y las entregas.'],
     ['Atenciones en salud','Sí','Diagnóstico unificado; sexo y edad desde el Registro.'],
     ['Atenciones en salud mental','Sí','Tipo de atención psicosocial, motivo y número de sesión.'],
-    ['Atenciones en protección','Sí','Tipos de asistencia, orientaciones, acciones, kits de dignidad y bloque psicosocial. Se recomienda cargar también Atención psicosocial.'],
+    ['Orientación de protección','Sí','Tipos de asistencia, orientaciones, acciones, kits de dignidad y bloque psicosocial. Se recomienda cargar también Atención psicosocial.'],
     ['Atenciones psicosociales (Protección)','Sí','Tipo de atención, sesiones, motivo de ingreso y acompañamiento. Se recomienda cargar también Protección para detectar atenciones registradas en ambos.'],
     ['Actividades comunitarias','No','Actividades grupales; se elige qué tipos revisar (protección, salud y SMAPS, WASH).'],
     ['Entrega de kits NFI','Sí','Se confirma la categoría de cada kit (NFI, WASH u Otro).'],
     ['Entrega de kits y servicios WASH','Sí','Kits y servicios (baños, duchas, lavandería, agua) por separado.']];
   return `<div class="ims-home">
-  <section class="p-hero pj-hero">
-    <div>
+  <div class="pr-head">
+    <div class="pr-head-left">
       <h1>Guía de uso · Depurador IMS</h1>
-      <p>El Depurador IMS revisa la calidad de los Excel que se descargan del IMS y genera reportes de limpieza de datos, tablas ordenadas para Power BI, informes en PDF, tablero interactivo y SITREP. No modifica los archivos originales y todo el procesamiento ocurre en tu navegador.</p>
     </div>
-    <div class="pj-hero-side">
-      <button class="btn primary" type="button" data-guide-back>← Volver al Depurador IMS</button>
-    </div>
-  </section>
+    <button class="btn sm primary" type="button" data-guide-back>← Volver</button>
+  </div>
   <div class="guide-doc">
   <h2 style="margin-top:0">Antes de empezar</h2>
   <div class="note">Descarga los Excel completos desde el IMS, sin modificarlos. Para las atenciones (salud, salud mental, protección) y las entregas de kits necesitas también el <b>Registro de Familias completo</b>, sin filtro de fechas: de ahí salen el sexo, la edad y los integrantes de cada familia.</div>
   <h2>Pasos</h2>
   <ol class="gsteps">
-    <li><b>Elegir el modo</b>En la pantalla inicial elige <b>Depurador de archivo único</b> para trabajar un formulario a la vez, o <b>Depurador múltiple</b> para cargar el Registro de Familias y varios formularios juntos y obtener una tabla para Power BI y un informe PDF globales. En el modo múltiple, cada formulario se verifica en orden en un acordeón (botón «Siguiente»), la limpieza de datos se descarga por archivo y, además, puedes descargar el <b>SITREP</b> en Excel con personas por sector y estado.</li>
-    <li><b>Cargar y confirmar el archivo</b>En el modo de archivo único, arrastra el Excel a la zona de carga o haz clic para buscarlo. La herramienta detecta de qué formulario se trata; confirma el tipo en la lista (o corrígelo) y pulsa «Confirmar y continuar». Puedes cargar el Registro de Familias junto con el archivo de atenciones o de kits.</li>
+    <li><b>Cargar y confirmar los archivos</b>En la pantalla inicial arrastra uno o varios Excel descargados del IMS a la zona de carga (o haz clic para buscarlos). La herramienta detecta automáticamente de qué formulario se trata en cada archivo; revisa la lista, corrige el tipo si hace falta, agrega más archivos con <b>+ Agregar archivos</b> o quita cualquiera que no necesites.</li>
+    <li><b>Continuar según lo cargado</b>Las opciones disponibles aparecen automáticamente:
+      <ul><li><b>1 archivo</b> (o un formulario sin Registro): pulsa <b>Continuar →</b> para ir al flujo individual.</li>
+      <li><b>Registro de Familias + 1 formulario</b>: puedes elegir entre <b>Continuar →</b> (análisis individual) o <b>Consolidado + SITREP</b>.</li>
+      <li><b>Registro de Familias + 2 o más formularios</b>: pulsa <b>Procesar consolidado + SITREP →</b> para verificarlos juntos en acordeón y generar salidas globales.</li></ul></li>
     <li><b>Verificar</b>Revisa lo que la herramienta preparó antes de procesar:
       <ul><li>Las columnas encontradas: si falta alguna obligatoria, el archivo no es el correcto o está incompleto.</li>
       <li>El Registro de Familias, cuando el formulario lo requiere, y el porcentaje de registros vinculados.</li>
@@ -76,9 +176,9 @@ function viewGuide(){
     <li><b>Revisar y filtrar</b>Consulta el resumen de incidencias y acota los datos con el periodo (haz clic en las fechas para abrir el calendario) y los criterios: socio, ubicación y otros. Los totales se actualizan al instante.</li>
     <li><b>Exportar</b>Elige la salida que necesitas:
       <ul><li><b>Limpieza de datos:</b> Excel con el resumen y el detalle de cada incidencia (código, fila del Excel y quién lo cargó), para corregir en el IMS.</li>
-      <li><b>Power BI:</b> Excel con las columnas ordenadas y las respuestas múltiples separadas en columnas 1/0. En kits incluye tablas relacionadas por «ID entrega».</li>
-      <li><b>Informe:</b> abre una pantalla con sus propios filtros, título, observaciones y logo opcional, y genera un PDF con el análisis.</li>
-      <li><b>Tablero interactivo:</b> muestra indicadores, un mapa de personas por estado, matrices y gráficos. El botón «Filtros» abre un panel lateral con el periodo (fechas o un mes), formulario, estado, municipio, parroquia, alojamiento, comunidad y socio. Con «Exportar tablero en PDF» se descarga tal como se ve, con los filtros aplicados.</li></ul></li>
+      <li><b>Informe:</b> abre una pantalla con sus propios filtros, título, observaciones y logo opcional, y genera un PDF con el análisis (o un informe consolidado con mapa).</li>
+      <li><b>SITREP</b> <span class="muted">(en consolidado con todos los formularios)</span>: descarga el Excel del <b>SITREP v1</b> o <b>SITREP v2</b>.</li>
+      <li><b>Tablero interactivo:</b> muestra indicadores, un mapa de personas por estado, matrices y gráficos, con exportación a PDF respetando los filtros aplicados.</li></ul></li>
   </ol>
   <h2>Formularios disponibles</h2>
   <div class="scroll"><table><thead><tr><th>Formulario</th><th>Requiere Registro</th><th>Particularidad</th></tr></thead><tbody>
@@ -95,27 +195,7 @@ function viewGuide(){
   </div></div>`;
 }
 function viewLoad(){
-  if(!S.loadMode) return viewModeChoice();
-  if(S.loadMode==='multi') return viewMultiLoad();
-  return `<section class="p-hero pj-hero ims-subhero">
-    <div>
-      <h1>Depurador de archivo único</h1>
-      <p>Carga el Excel tal como se descarga del IMS. El sistema identifica el formulario por sus pestañas y columnas y te pide confirmarlo antes de procesar.</p>
-    </div>
-    <div class="pj-hero-side">
-      <button class="btn" type="button" id="toMode">← Cambiar de modo</button>
-      ${guideBtnHtml('btn ims-gbtn')}
-    </div>
-  </section>
-  <p class="muted" style="margin:-6px 0 18px">Formularios configurados: Registro de Familias; Atenciones en salud, salud mental y protección (requieren también el Registro de Familias; puedes cargar ambos a la vez); Actividades comunitarias; y Entrega de kits NFI y Entrega de kits y servicios WASH (requieren el Registro de Familias). Los demás se procesan en modo genérico mientras se configuran.</p>
-  <div class="drop" id="drop" tabindex="0" role="button" aria-label="Seleccionar archivos"><strong>Arrastra aquí los Excel o haz clic para buscarlos</strong><span>.xlsx, .xls o .csv</span></div>
-  ${S.pending&&S.pending.length?pendingPanel():''}
-  <h2>Qué hace cada paso</h2>
-  <div class="grid2">
-    <div class="panel"><b>Validar</b><p class="muted" style="margin:4px 0 0">Identifica el formulario, empareja las columnas aunque el IMS las haya renombrado y avisa de columnas nuevas o faltantes.</p></div>
-    <div class="panel"><b>Revisar y filtrar</b><p class="muted" style="margin:4px 0 0">Corrige fechas, números, espacios y variantes de escritura; marca duplicados y errores; filtra por fechas y criterios.</p></div>
-    <div class="panel"><b>Exportar</b><p class="muted" style="margin:4px 0 0">Base limpia, tabla detallada para Power BI, informe PDF o tablero interactivo.</p></div>
-  </div>`;
+  return viewModeChoice();
 }
 function viewValidate(){
   const p=S.profile, det=S.detection, nRows=S.rows.length;
